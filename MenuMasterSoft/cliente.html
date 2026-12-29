@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="assets/logo.jpg" type="image/jpeg">
+<title>KOSTA · Carta y pedidos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Sora:wght@600;700;800&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css?v=20261230">
+<link rel="stylesheet" href="css/cliente.css?v=20261230">
+</head>
+<body class="customer-body">
+<div class="band" aria-hidden="true"></div>
+<main class="client-page">
+  <header class="client-top">
+    <a class="brand client-brand" href="../index.html?restaurantId=kosta#demo" id="clientHomeLink" aria-label="Volver a MenuMasterSoft">
+      <span class="brand-mark"><img src="assets/logo.jpg" alt=""></span>
+      <span><b>MenuMaster<span>Soft</span></b><small id="clientRestaurantLabel">Restaurante KOSTA</small></span>
+    </a>
+    <a class="client-back" href="../index.html?restaurantId=kosta#demo" id="clientBackLink">Volver a la demo</a>
+  </header>
+
+  <section class="client-hero" aria-labelledby="restaurantName">
+    <img id="clientHeroImage" src="assets/kosta-hero.webp" alt="Plato servido en KOSTA">
+    <div class="client-hero-copy">
+      <div><p class="client-kicker" id="clientCuisine">Desayunos y cocina costeña</p><h1 id="restaurantName">KOSTA</h1><p id="clientTagline">Hecho al momento, con sabor de la costa.</p></div>
+      <div class="mesa-pill"><small>Tu mesa</small><b id="clientTableId">5</b></div>
+    </div>
+  </section>
+
+  <p class="client-qr-note"><span aria-hidden="true">QR</span> <span id="clientQrNote">Ya estás en la mesa 5. Elige tus platos y envía el pedido a cocina.</span></p>
+  <section class="client-order-status" id="clientOrderStatus" aria-live="polite" hidden></section>
+
+  <section class="client-menu-section" aria-labelledby="menuTitle">
+    <div class="client-section-heading"><div><p class="client-kicker">Carta</p><h2 id="menuTitle">¿Qué te apetece?</h2></div><span class="client-open-label"><i></i> <span id="clientOpenHours">Abierto hasta las 23:30</span></span></div>
+    <div class="client-categories" id="clientCategories" role="tablist" aria-label="Categorías de la carta"></div>
+    <div class="client-menu" id="clientMenu"></div>
+  </section>
+</main>
+
+<div id="clientCartBar"></div>
+<div id="clientSheetRoot"></div>
+<div class="client-toast" id="clientToast" role="status" aria-live="polite"></div>
+<script src="js/cliente.js?v=20261230"></script>
+</body>
+</html>

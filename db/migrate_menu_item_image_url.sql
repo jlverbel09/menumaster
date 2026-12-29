@@ -1,0 +1,4 @@
+USE menumastersoft;
+
+ALTER TABLE menu_items
+  ADD COLUMN image_url VARCHAR(2048) NULL AFTER icon;

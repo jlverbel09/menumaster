@@ -1,0 +1,847 @@
+{
+  "defaultRestaurantId": "kosta",
+  "restaurants": {
+    "kosta": {
+      "id": "kosta",
+      "name": "KOSTA",
+      "cuisine": "Desayunos y cocina costeña",
+      "tagline": "Hecho al momento, con sabor de la costa.",
+      "openingHours": "Abierto hasta las 23:30",
+      "defaultTableId": 5,
+      "tableCount": 12,
+      "currency": "EUR",
+      "heroImage": "assets/kosta-hero.webp",
+      "heroColor": "#0e7c5b",
+      "categories": [
+        "Todo",
+        "Desayunos",
+        "Antojitos",
+        "Platos típicos",
+        "Bebidas",
+        "Dulces"
+      ],
+      "menu": [
+        {
+          "id": "arepa-huevo",
+          "name": "Arepa de huevo",
+          "desc": "Dorada y crujiente, con huevo en su punto",
+          "price": 4.5,
+          "cat": "Desayunos",
+          "tag": "La de la casa",
+          "color": "#e8a00c",
+          "icon": "egg"
+        },
+        {
+          "id": "cayeye",
+          "name": "Cayeye con queso costeño",
+          "desc": "Guineo verde machacado con hogao y queso rallado",
+          "price": 6,
+          "cat": "Desayunos",
+          "tag": "Tipico",
+          "color": "#7a9e43",
+          "icon": "leaf"
+        },
+        {
+          "id": "pericos",
+          "name": "Huevos pericos con arepa",
+          "desc": "Revuelto con tomate y cebolla, arepa con queso",
+          "price": 6.5,
+          "cat": "Desayunos",
+          "tag": "",
+          "color": "#e8502f",
+          "icon": "egg"
+        },
+        {
+          "id": "calentado",
+          "name": "Calentado costeño",
+          "desc": "Arroz del dia anterior, huevo frito y suero",
+          "price": 7.5,
+          "cat": "Desayunos",
+          "tag": "",
+          "color": "#c96f2a",
+          "icon": "flame"
+        },
+        {
+          "id": "carimanolas",
+          "name": "Carimañolas de queso",
+          "desc": "De yuca, rellenas de queso costeño · 3 unidades",
+          "price": 5.5,
+          "cat": "Antojitos",
+          "tag": "Popular",
+          "color": "#d99a16",
+          "icon": "circle"
+        },
+        {
+          "id": "empanadas",
+          "name": "Empanadas costeñas",
+          "desc": "De maíz, carne y papa, con ají casero · 3 uds.",
+          "price": 5,
+          "cat": "Antojitos",
+          "tag": "",
+          "color": "#c97b2d",
+          "icon": "bread"
+        },
+        {
+          "id": "patacones",
+          "name": "Patacones con hogao",
+          "desc": "Platano verde aplastado, hogao y suero costeño",
+          "price": 5.5,
+          "cat": "Antojitos",
+          "tag": "",
+          "color": "#8fae2e",
+          "icon": "leaf"
+        },
+        {
+          "id": "butifarra",
+          "name": "Butifarra con bollo limpio",
+          "desc": "La de Barranquilla, con limón y bollo de maíz",
+          "price": 6.5,
+          "cat": "Antojitos",
+          "tag": "De Barranquilla",
+          "color": "#a63d2a",
+          "icon": "flame"
+        },
+        {
+          "id": "deditos",
+          "name": "Deditos de queso",
+          "desc": "Palitos de queso envueltos en masa dulce · 5 uds.",
+          "price": 5,
+          "cat": "Antojitos",
+          "tag": "",
+          "color": "#e0b13e",
+          "icon": "bread"
+        },
+        {
+          "id": "pescado",
+          "name": "Pescado frito con arroz de coco",
+          "desc": "Mojarra entera, patacon y ensalada de la casa",
+          "price": 14.5,
+          "cat": "Platos típicos",
+          "tag": "El favorito",
+          "color": "#0e86a8",
+          "icon": "fish"
+        },
+        {
+          "id": "posta",
+          "name": "Posta cartagenera",
+          "desc": "Carne en salsa negra dulce, arroz de coco",
+          "price": 13.5,
+          "cat": "Platos típicos",
+          "tag": "",
+          "color": "#7c3f21",
+          "icon": "flame"
+        },
+        {
+          "id": "cazuela",
+          "name": "Cazuela de mariscos",
+          "desc": "Camaron, calamar y pescado en leche de coco",
+          "price": 16,
+          "cat": "Platos típicos",
+          "tag": "Para darse gusto",
+          "color": "#c2255c",
+          "icon": "pan"
+        },
+        {
+          "id": "sancocho",
+          "name": "Sancocho de pescado",
+          "desc": "Con yuca, plátano y cilantro, como en la costa",
+          "price": 12.5,
+          "cat": "Platos típicos",
+          "tag": "",
+          "color": "#0e7c5b",
+          "icon": "pan"
+        },
+        {
+          "id": "mote",
+          "name": "Mote de queso",
+          "desc": "Sopa de name con queso costeño y suero",
+          "price": 7.5,
+          "cat": "Platos típicos",
+          "tag": "Tipico",
+          "color": "#d9b23e",
+          "icon": "circle"
+        },
+        {
+          "id": "corozo",
+          "name": "Jugo de corozo",
+          "desc": "Fruta de la costa, bien frío y natural",
+          "price": 3.5,
+          "cat": "Bebidas",
+          "tag": "De la costa",
+          "color": "#8e2a5c",
+          "icon": "glass"
+        },
+        {
+          "id": "limónada-coco",
+          "name": "Limonada de coco",
+          "desc": "Cremosa, con leche de coco y limón",
+          "price": 4,
+          "cat": "Bebidas",
+          "tag": "Popular",
+          "color": "#3e9e8a",
+          "icon": "glass"
+        },
+        {
+          "id": "níspero",
+          "name": "Jugo de níspero",
+          "desc": "Dulce y cremoso, en leche",
+          "price": 3.5,
+          "cat": "Bebidas",
+          "tag": "",
+          "color": "#b06a28",
+          "icon": "glass"
+        },
+        {
+          "id": "tinto",
+          "name": "Tinto colombiano",
+          "desc": "Café negro, recién hecho",
+          "price": 1.8,
+          "cat": "Bebidas",
+          "tag": "",
+          "color": "#5d3a26",
+          "icon": "coffee"
+        },
+        {
+          "id": "cafe-leche",
+          "name": "Café con leche",
+          "desc": "Con leche caliente y espuma",
+          "price": 2.2,
+          "cat": "Bebidas",
+          "tag": "",
+          "color": "#8a5a33",
+          "icon": "coffee"
+        },
+        {
+          "id": "enyucado",
+          "name": "Enyucado",
+          "desc": "Torta de yuca, coco y queso, horneada",
+          "price": 4,
+          "cat": "Dulces",
+          "tag": "",
+          "color": "#c98a2d",
+          "icon": "cake"
+        },
+        {
+          "id": "cocadas",
+          "name": "Cocadas",
+          "desc": "Dulce de coco rallado, hechas en casa · 3 uds.",
+          "price": 3,
+          "cat": "Dulces",
+          "tag": "",
+          "color": "#a67c52",
+          "icon": "cake"
+        }
+      ],
+      "primaryWaiterId": "lucia",
+      "staff": [
+        {
+          "id": "jorge",
+          "name": "Jorge",
+          "role": "Administrador",
+          "zone": "Todo el local",
+          "color": "#0a5c44",
+          "locked": true,
+          "perms": {
+            "pedidos": true,
+            "cobrar": true,
+            "carta": true
+          }
+        },
+        {
+          "id": "lucia",
+          "name": "Lucia",
+          "role": "Camarera",
+          "zone": "Salon · mesas 1 a 12",
+          "color": "#0e86a8",
+          "perms": {
+            "pedidos": true,
+            "cobrar": true,
+            "carta": false
+          }
+        },
+        {
+          "id": "andres",
+          "name": "Andres",
+          "role": "Camarero",
+          "zone": "Terraza",
+          "color": "#e8502f",
+          "perms": {
+            "pedidos": true,
+            "cobrar": false,
+            "carta": false
+          }
+        },
+        {
+          "id": "camila",
+          "name": "Camila",
+          "role": "Encargada",
+          "zone": "Salon y caja",
+          "color": "#c2255c",
+          "perms": {
+            "pedidos": true,
+            "cobrar": true,
+            "carta": true
+          }
+        }
+      ],
+      "demo": {
+        "sales": 486.3,
+        "ordersToday": 31,
+        "tablesFreed": 18,
+        "categorySales": {
+          "Desayunos": 142.5,
+          "Antojitos": 96,
+          "Platos típicos": 168,
+          "Bebidas": 57.8,
+          "Dulces": 22
+        },
+        "methodSales": {
+          "Tarjeta · móvil": 196.4,
+          "Bizum · móvil": 88,
+          "Datáfono": 132.9,
+          "Efectivo": 69
+        },
+        "tables": [
+          {
+            "id": 2,
+            "state": "cuenta",
+            "guests": 2,
+            "minutesAgo": 52
+          },
+          {
+            "id": 3,
+            "state": "ocupada",
+            "guests": 4,
+            "minutesAgo": 18
+          },
+          {
+            "id": 7,
+            "state": "ocupada",
+            "guests": 2,
+            "minutesAgo": 26
+          },
+          {
+            "id": 9,
+            "state": "ocupada",
+            "guests": 3,
+            "minutesAgo": 34
+          }
+        ],
+        "orders": [
+          {
+            "table": 2,
+            "items": [
+              {
+                "id": "posta",
+                "qty": 1
+              },
+              {
+                "id": "corozo",
+                "qty": 2
+              }
+            ],
+            "status": "entregado",
+            "minutesAgo": 38,
+            "paid": false,
+            "source": "cliente"
+          },
+          {
+            "table": 3,
+            "items": [
+              {
+                "id": "arepa-huevo",
+                "qty": 2
+              },
+              {
+                "id": "tinto",
+                "qty": 2
+              }
+            ],
+            "status": "nuevo",
+            "minutesAgo": 4,
+            "note": "Una arepa solo con queso, sin huevo",
+            "paid": false,
+            "source": "cliente"
+          },
+          {
+            "table": 7,
+            "items": [
+              {
+                "id": "pescado",
+                "qty": 1
+              },
+              {
+                "id": "limónada-coco",
+                "qty": 2
+              }
+            ],
+            "status": "preparando",
+            "minutesAgo": 11,
+            "paid": true,
+            "source": "cliente"
+          },
+          {
+            "table": 9,
+            "items": [
+              {
+                "id": "carimanolas",
+                "qty": 1
+              },
+              {
+                "id": "patacones",
+                "qty": 1
+              },
+              {
+                "id": "níspero",
+                "qty": 1
+              }
+            ],
+            "status": "listo",
+            "minutesAgo": 16,
+            "note": "Sin picante, por favor",
+            "paid": false,
+            "source": "camarero"
+          }
+        ],
+        "payments": [
+          {
+            "table": 7,
+            "amount": 22.5,
+            "method": "Tarjeta · móvil",
+            "minutesAgo": 11
+          },
+          {
+            "table": 11,
+            "amount": 18,
+            "method": "Bizum · móvil",
+            "minutesAgo": 24
+          },
+          {
+            "table": 6,
+            "amount": 31.5,
+            "method": "Datáfono",
+            "minutesAgo": 41
+          },
+          {
+            "table": 1,
+            "amount": 14,
+            "method": "Efectivo",
+            "minutesAgo": 58
+          },
+          {
+            "table": 8,
+            "amount": 26.5,
+            "method": "Tarjeta · móvil",
+            "minutesAgo": 73
+          }
+        ],
+        "activity": [
+          {
+            "html": "Mesa 7 pago <b>al pedir</b> desde el móvil (22,50 €)",
+            "tone": "sea",
+            "minutesAgo": 11
+          },
+          {
+            "html": "Cocina esta preparando el pescado de la <b>mesa 7</b>",
+            "tone": "",
+            "minutesAgo": 9
+          },
+          {
+            "html": "Mesa 3 ha enviado un pedido desde el QR",
+            "tone": "",
+            "minutesAgo": 4
+          },
+          {
+            "html": "Mesa 2 ha pedido <b>la cuenta</b>",
+            "tone": "orange",
+            "minutesAgo": 3
+          },
+          {
+            "html": "Mesa 9: las carimanolas estan <b>listas para entregar</b>",
+            "tone": "green",
+            "minutesAgo": 1
+          }
+        ]
+      }
+    },
+    "nazca": {
+      "id": "nazca",
+      "name": "NAZCA",
+      "cuisine": "Cocina peruana y cevichería",
+      "tagline": "Costa, fuego y cocina peruana.",
+      "openingHours": "Abierto hasta las 23:00",
+      "defaultTableId": 3,
+      "tableCount": 10,
+      "currency": "EUR",
+      "heroImage": "assets/slider-01.jpg",
+      "heroColor": "#14675c",
+      "categories": [
+        "Todo",
+        "Ceviches",
+        "Entrantes",
+        "Platos de fondo",
+        "Bebidas",
+        "Postres"
+      ],
+      "menu": [
+        {
+          "id": "ceviche-clásico",
+          "name": "Ceviche clásico",
+          "desc": "Corvina, leche de tigre, cebolla morada y cancha",
+          "price": 16.5,
+          "cat": "Ceviches",
+          "tag": "De la casa",
+          "color": "#1593a5",
+          "icon": "fish"
+        },
+        {
+          "id": "ceviche-mixto",
+          "name": "Ceviche mixto",
+          "desc": "Pescado, calamar, pulpo y camarón",
+          "price": 19,
+          "cat": "Ceviches",
+          "tag": "Popular",
+          "color": "#0e86a8",
+          "icon": "pan"
+        },
+        {
+          "id": "tiradito-ají",
+          "name": "Tiradito al ají amarillo",
+          "desc": "Láminas de pescado con crema suave de ají",
+          "price": 15,
+          "cat": "Ceviches",
+          "tag": "",
+          "color": "#e8a00c",
+          "icon": "fish"
+        },
+        {
+          "id": "causa-limeña",
+          "name": "Causa limeña",
+          "desc": "Papa amarilla, pollo, aguacate y limón",
+          "price": 10.5,
+          "cat": "Entrantes",
+          "tag": "",
+          "color": "#e5a331",
+          "icon": "circle"
+        },
+        {
+          "id": "anticuchos",
+          "name": "Anticuchos",
+          "desc": "Brochetas de corazón de res con papa dorada",
+          "price": 12,
+          "cat": "Entrantes",
+          "tag": "A la brasa",
+          "color": "#a63d2a",
+          "icon": "flame"
+        },
+        {
+          "id": "papa-huancaína",
+          "name": "Papa a la huancaína",
+          "desc": "Papa, salsa de queso, huevo y aceituna",
+          "price": 9,
+          "cat": "Entrantes",
+          "tag": "",
+          "color": "#d9b23e",
+          "icon": "egg"
+        },
+        {
+          "id": "lomo-saltado",
+          "name": "Lomo saltado",
+          "desc": "Res salteada, tomate, cebolla, patatas y arroz",
+          "price": 18,
+          "cat": "Platos de fondo",
+          "tag": "Favorito",
+          "color": "#7c3f21",
+          "icon": "flame"
+        },
+        {
+          "id": "ají-gallina",
+          "name": "Ají de gallina",
+          "desc": "Pollo deshilachado, crema de ají y arroz",
+          "price": 15.5,
+          "cat": "Platos de fondo",
+          "tag": "",
+          "color": "#e8a00c",
+          "icon": "pan"
+        },
+        {
+          "id": "arroz-mariscos",
+          "name": "Arroz con mariscos",
+          "desc": "Arroz al cilantro con mariscos y salsa criolla",
+          "price": 19.5,
+          "cat": "Platos de fondo",
+          "tag": "",
+          "color": "#c2255c",
+          "icon": "pan"
+        },
+        {
+          "id": "chicha-morada",
+          "name": "Chicha morada",
+          "desc": "Maíz morado, piña, canela y clavo",
+          "price": 4.5,
+          "cat": "Bebidas",
+          "tag": "Tradicional",
+          "color": "#8e2a5c",
+          "icon": "glass"
+        },
+        {
+          "id": "maracuyá",
+          "name": "Limonada de maracuyá",
+          "desc": "Maracuyá natural con limón",
+          "price": 4,
+          "cat": "Bebidas",
+          "tag": "",
+          "color": "#d99a16",
+          "icon": "glass"
+        },
+        {
+          "id": "inca-kola",
+          "name": "Inca Kola",
+          "desc": "Gaseosa peruana fría",
+          "price": 3.5,
+          "cat": "Bebidas",
+          "tag": "",
+          "color": "#e8b52b",
+          "icon": "glass"
+        },
+        {
+          "id": "suspiro-limeño",
+          "name": "Suspiro limeño",
+          "desc": "Manjar blanco, merengue y canela",
+          "price": 7,
+          "cat": "Postres",
+          "tag": "De la casa",
+          "color": "#c98a2d",
+          "icon": "cake"
+        },
+        {
+          "id": "picarones",
+          "name": "Picarones",
+          "desc": "Buñuelos de zapallo y camote con miel",
+          "price": 6.5,
+          "cat": "Postres",
+          "tag": "",
+          "color": "#d99a16",
+          "icon": "circle"
+        }
+      ],
+      "primaryWaiterId": "mateo",
+      "staff": [
+        {
+          "id": "ines",
+          "name": "Inés",
+          "role": "Administradora",
+          "zone": "Todo el local",
+          "color": "#0a5c44",
+          "locked": true,
+          "perms": {
+            "pedidos": true,
+            "cobrar": true,
+            "carta": true
+          }
+        },
+        {
+          "id": "mateo",
+          "name": "Mateo",
+          "role": "Camarero",
+          "zone": "Salon · mesas 1 a 10",
+          "color": "#0e86a8",
+          "perms": {
+            "pedidos": true,
+            "cobrar": true,
+            "carta": false
+          }
+        },
+        {
+          "id": "sofia",
+          "name": "Sofía",
+          "role": "Camarera",
+          "zone": "Terraza",
+          "color": "#e8502f",
+          "perms": {
+            "pedidos": true,
+            "cobrar": false,
+            "carta": false
+          }
+        },
+        {
+          "id": "diego",
+          "name": "Diego",
+          "role": "Encargado",
+          "zone": "Salon y caja",
+          "color": "#c2255c",
+          "perms": {
+            "pedidos": true,
+            "cobrar": true,
+            "carta": true
+          }
+        }
+      ],
+      "demo": {
+        "sales": 624.5,
+        "ordersToday": 28,
+        "tablesFreed": 14,
+        "categorySales": {
+          "Ceviches": 205,
+          "Entrantes": 98.5,
+          "Platos de fondo": 231,
+          "Bebidas": 64,
+          "Postres": 26
+        },
+        "methodSales": {
+          "Tarjeta · móvil": 258.5,
+          "Bizum · móvil": 126,
+          "Datáfono": 164,
+          "Efectivo": 76
+        },
+        "tables": [
+          {
+            "id": 1,
+            "state": "ocupada",
+            "guests": 2,
+            "minutesAgo": 22
+          },
+          {
+            "id": 3,
+            "state": "cuenta",
+            "guests": 3,
+            "minutesAgo": 44
+          },
+          {
+            "id": 5,
+            "state": "ocupada",
+            "guests": 4,
+            "minutesAgo": 16
+          },
+          {
+            "id": 8,
+            "state": "ocupada",
+            "guests": 2,
+            "minutesAgo": 31
+          }
+        ],
+        "orders": [
+          {
+            "table": 1,
+            "items": [
+              {
+                "id": "causa-limeña",
+                "qty": 1
+              },
+              {
+                "id": "chicha-morada",
+                "qty": 2
+              }
+            ],
+            "status": "nuevo",
+            "minutesAgo": 5,
+            "note": "Sin cilantro, por favor",
+            "paid": false,
+            "source": "cliente"
+          },
+          {
+            "table": 3,
+            "items": [
+              {
+                "id": "ceviche-clásico",
+                "qty": 2
+              },
+              {
+                "id": "inca-kola",
+                "qty": 2
+              }
+            ],
+            "status": "listo",
+            "minutesAgo": 13,
+            "note": "Poco picante",
+            "paid": false,
+            "source": "cliente"
+          },
+          {
+            "table": 5,
+            "items": [
+              {
+                "id": "lomo-saltado",
+                "qty": 1
+              },
+              {
+                "id": "maracuyá",
+                "qty": 1
+              }
+            ],
+            "status": "preparando",
+            "minutesAgo": 9,
+            "paid": true,
+            "source": "camarero"
+          },
+          {
+            "table": 8,
+            "items": [
+              {
+                "id": "picarones",
+                "qty": 2
+              }
+            ],
+            "status": "entregado",
+            "minutesAgo": 27,
+            "paid": true,
+            "source": "cliente"
+          }
+        ],
+        "payments": [
+          {
+            "table": 5,
+            "amount": 22,
+            "method": "Tarjeta · móvil",
+            "minutesAgo": 9
+          },
+          {
+            "table": 8,
+            "amount": 13,
+            "method": "Bizum · móvil",
+            "minutesAgo": 18
+          },
+          {
+            "table": 4,
+            "amount": 35.5,
+            "method": "Datáfono",
+            "minutesAgo": 36
+          },
+          {
+            "table": 2,
+            "amount": 19,
+            "method": "Efectivo",
+            "minutesAgo": 52
+          }
+        ],
+        "activity": [
+          {
+            "html": "Mesa 5 pago al pedir (22,00 €)",
+            "tone": "sea",
+            "minutesAgo": 9
+          },
+          {
+            "html": "Cocina esta preparando el lomo saltado de la <b>mesa 5</b>",
+            "tone": "",
+            "minutesAgo": 8
+          },
+          {
+            "html": "Mesa 1 ha enviado un pedido desde el QR",
+            "tone": "",
+            "minutesAgo": 5
+          },
+          {
+            "html": "Mesa 3 ha pedido la cuenta",
+            "tone": "orange",
+            "minutesAgo": 3
+          },
+          {
+            "html": "Mesa 3: los ceviches estan listos para entregar",
+            "tone": "green",
+            "minutesAgo": 1
+          }
+        ]
+      }
+    }
+  }
+}

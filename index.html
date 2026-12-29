@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="MenuMasterSoft/assets/logo.jpg" type="image/jpeg">
+<title>MenuMasterSoft — Pedidos QR, cocina y mesas para restaurantes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Sora:wght@600;700;800&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#edf0f7; --card:#ffffff; --ink:#0d1526; --muted:#54637c; --faint:#8795ae;
+  --line:#dde4f0; --line2:#c3cfe4;
+  --palm:#4f46e5; --palm-d:#2e2a7a; --palm-soft:#e3e6ff;
+  --sea:#0891b2; --sea-d:#0e6e8c; --sea-soft:#dff4fa;
+  --coral:#ff5a36; --coral-d:#d63f1e; --coral-soft:#ffe9e2;
+  --mango:#f5b921; --mango-soft:#fff2d1;
+  --hibiscus:#c2255c;
+  --kitchen:#0b1226; --kitchen2:#17203c; --kitchen-line:#2a3760;
+  --lime:#8fd14f;
+  --radius:20px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:"Archivo",system-ui,sans-serif;
+  background-image:radial-gradient(#d3dcee 1.1px, transparent 1.1px);
+  background-size:26px 26px;
+  padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+}
+button{font-family:inherit; cursor:pointer; min-height:2.25rem}
+button:focus-visible, input:focus-visible, select:focus-visible{outline:3px solid var(--sea); outline-offset:2px}
+.band{height:6px;background:linear-gradient(90deg,var(--palm),var(--sea) 40%,var(--lime) 72%,var(--coral))}
+.wrap{max-width:1280px;margin:0 auto;padding:28px 20px 70px}
+h1,h2,h3,.display{font-family:"Sora","Archivo",sans-serif}
+
+/* ---------- header ---------- */
+header.top{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-family:"IBM Plex Mono",monospace;font-size:12px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:var(--sea-d)}
+.eyebrow .dot{width:8px;height:8px;border-radius:50%;background:var(--palm);box-shadow:0 0 0 4px rgba(79,70,229,.2);animation:pulse 2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 7px rgba(79,70,229,.05)}}
+h1{font-size:clamp(36px,5.2vw,62px);line-height:1.02;font-weight:800;letter-spacing:-.02em;margin:14px 0 14px;max-width:680px;color:#fff}
+h1 em{font-style:normal;color:var(--coral)}
+.sub{color:var(--muted);font-size:16.5px;line-height:1.55;max-width:640px;margin:0}
+.top-actions{display:flex;gap:10px;align-items:center}
+.btn-ghost{background:#fff;border:1.5px solid var(--line2);color:var(--ink);border-radius:999px;padding:10px 18px;font-weight:700;font-size:14px;display:inline-flex;gap:8px;align-items:center}
+.btn-ghost:hover{border-color:var(--palm);color:var(--palm-d)}
+.btn-ghost svg{width:16px;height:16px}
+
+/* ---------- role tabs ---------- */
+.roles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:28px 0 22px}
+.role{
+  position:relative;text-align:left;background:var(--card);border:1.5px solid var(--line);
+  border-radius:var(--radius);padding:16px;color:var(--ink);transition:border-color .15s,background .15s,transform .15s;
+  box-shadow:0 2px 10px rgba(30,45,90,.06);
+}
+.role:hover{border-color:var(--line2);transform:translateY(-2px)}
+.role.active{background:var(--palm);border-color:var(--palm);color:#fff;box-shadow:0 12px 26px rgba(79,70,229,.32)}
+.role .ric{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;margin-bottom:10px;color:#fff}
+.role .ric svg{width:21px;height:21px}
+.role.active .ric{background:rgba(255,255,255,.22)!important}
+.role b{display:block;font-size:17px;font-weight:800;font-family:"Sora",sans-serif}
+.role span{display:block;font-size:13px;color:var(--muted);margin-top:2px;line-height:1.35}
+.role.active span{color:rgba(255,255,255,.88)}
+.role .badge{
+  position:absolute;top:12px;right:12px;min-width:24px;height:24px;padding:0 7px;border-radius:999px;
+  background:var(--mango);color:#4a3200;font-family:"IBM Plex Mono",monospace;font-weight:700;font-size:13px;
+  display:grid;place-items:center;
+}
+.role.active .badge{background:#fff;color:var(--palm-d)}
+
+/* ---------- layout ---------- */
+.stage{display:grid;grid-template-columns:330px 1fr;gap:22px;align-items:start}
+.side{display:flex;flex-direction:column;gap:16px;position:sticky;top:18px}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:0 2px 10px rgba(30,45,90,.06)}
+.card h2{font-size:17px;font-weight:800;margin:0 0 4px;color:var(--palm-d)}
+.card .hint{font-size:13px;color:var(--muted);line-height:1.45;margin:0 0 14px}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.steps li{display:flex;gap:11px;align-items:flex-start;padding:8px 9px;border-radius:12px;font-size:14px;line-height:1.35;color:var(--muted)}
+.steps li .n{
+  flex:none;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line2);
+  display:grid;place-items:center;font-family:"IBM Plex Mono",monospace;font-size:12px;font-weight:700;color:var(--faint);margin-top:1px;
+}
+.steps li.now{background:var(--mango-soft);color:var(--ink)}
+.steps li.now .n{border-color:var(--mango);color:#9a6a00;background:#fff}
+.steps li.done{color:var(--faint)}
+.steps li.done .n{background:var(--palm);border-color:var(--palm);color:#fff}
+.steps li.done .txt{text-decoration:line-through}
+.steps .who{font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--sea-d);display:block}
+.steps li.done .who{color:var(--faint)}
+.log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;max-height:300px;overflow:auto}
+.log li{display:flex;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:13.5px;line-height:1.4;color:var(--muted)}
+.log li:last-child{border-bottom:0}
+.log time{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--faint);flex:none;padding-top:1px}
+.log b{color:var(--ink)}
+.log .ldot{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px;background:var(--mango)}
+.log .ldot.green{background:var(--palm)} .log .ldot.orange{background:var(--coral)} .log .ldot.red{background:var(--hibiscus)} .log .ldot.sea{background:var(--sea)}
+
+/* tech card */
+.tech-flow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 14px}
+.tech-node{background:var(--sea-soft);color:var(--sea-d);border:1.5px solid #b7e3f0;border-radius:11px;padding:7px 10px;font-size:12.5px;font-weight:800;text-align:center;line-height:1.25}
+.tech-node.php{background:var(--palm-soft);color:var(--palm-d);border-color:#c3c9fb}
+.tech-arrow{color:var(--faint);font-weight:800}
+.tech-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px;font-size:13.5px;line-height:1.45;color:var(--muted)}
+.tech-list li{display:flex;gap:9px}
+.tech-list .tic{flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;color:#fff}
+.tech-list .tic svg{width:15px;height:15px}
+.tech-list b{color:var(--ink)}
+
+/* ---------- device ---------- */
+.device-wrap{min-width:0}
+.device{
+  margin:0 auto;background:#0b1226;border:1.5px solid #2a3760;border-radius:26px;
+  box-shadow:0 30px 70px rgba(13,21,38,.32), 0 4px 18px rgba(13,21,38,.2);overflow:hidden;
+  transition:max-width .35s ease;
+}
+.device.phone{max-width:432px;border-radius:38px}
+.device.wide{max-width:1020px}
+.chrome{display:flex;align-items:center;gap:12px;padding:11px 16px;background:#0b1226;color:#93a5c9}
+.chrome .dots{display:flex;gap:6px}
+.chrome .dots i{width:10px;height:10px;border-radius:50%;background:#2a3760;display:block}
+.chrome .url{
+  flex:1;background:#17203c;border-radius:999px;padding:6px 14px;font-family:"IBM Plex Mono",monospace;
+  font-size:12.5px;color:#c9d6f2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;
+}
+.screen{background:#fbfcfe;color:var(--ink);min-height:660px;position:relative;display:flex;flex-direction:column}
+.screen.dark{background:var(--kitchen);color:#eafff5}
+.mono{font-family:"IBM Plex Mono",monospace}
+
+/* shared ui inside screens */
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:700}
+.pill.green{background:var(--palm-soft);color:var(--palm-d)}
+.pill.amber{background:var(--mango-soft);color:#8a5f00}
+.pill.red{background:#fde3ec;color:#a61e4d}
+.pill.grey{background:#e9edf6;color:var(--muted)}
+.pill.sea{background:var(--sea-soft);color:var(--sea-d)}
+.pill.darkp{background:var(--kitchen2);color:var(--mango)}
+.btn{
+  border:0;border-radius:14px;padding:13px 20px;font-weight:800;font-size:15px;
+  display:inline-flex;align-items:center;justify-content:center;gap:9px;transition:filter .12s,transform .12s;
+}
+.btn:active{transform:scale(.98)}
+.btn svg{width:18px;height:18px;flex:none}
+.btn-coral{background:var(--coral);color:#fff}
+.btn-coral:hover{filter:brightness(1.07)}
+.btn-palm{background:var(--palm);color:#fff}
+.btn-palm:hover{filter:brightness(1.08)}
+.btn-sea{background:var(--sea);color:#fff}
+.btn-sea:hover{filter:brightness(1.08)}
+.btn-ink{background:var(--palm-d);color:#fff}
+.btn-line{background:#fff;border:1.5px solid var(--line2);color:var(--ink)}
+.btn-line:hover{border-color:var(--palm);color:var(--palm-d)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.empty{text-align:center;padding:30px 20px;color:var(--muted)}
+.empty .eic{width:56px;height:56px;border-radius:18px;background:var(--sea-soft);display:grid;place-items:center;margin:0 auto 12px;color:var(--sea-d)}
+.empty .eic svg{width:27px;height:27px}
+.empty b{color:var(--ink);display:block;font-size:16px;margin-bottom:4px}
+.dark .empty{color:#a9bade}.dark .empty b{color:#eafff5}.dark .empty .eic{background:var(--kitchen2);color:var(--mango)}
+.inp{width:100%;border:1.5px solid var(--line2);border-radius:13px;padding:12px 14px;font:inherit;font-size:15px;background:#fff;color:var(--ink)}
+.inp::placeholder{color:var(--faint)}
+select.inp{appearance:none}
+
+/* ---------- cliente ---------- */
+.hero{position:relative;height:210px;flex:none}
+.hero img{width:100%;height:100%;object-fit:cover;display:block}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,51,43,0) 30%,rgba(7,51,43,.82))}
+.hero-txt{position:absolute;left:20px;right:20px;bottom:18px;z-index:1;color:#fff;display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.hero-txt h3{margin:0;font-size:31px;font-weight:800;letter-spacing:-.01em;line-height:1.05;text-shadow:0 2px 14px rgba(0,0,0,.35)}
+.hero-txt p{margin:4px 0 0;font-size:13.5px;color:rgba(255,255,255,.92);font-weight:600}
+.mesa-pill{background:#fff;color:var(--palm-d);border-radius:14px;padding:8px 13px;text-align:center;flex:none;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.mesa-pill small{display:block;font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--sea-d)}
+.mesa-pill b{font-size:21px;font-weight:800;line-height:1;font-family:"Sora",sans-serif}
+.hero .band{position:absolute;left:0;right:0;bottom:0;height:7px;z-index:2}
+.qr-note{display:flex;gap:9px;align-items:center;background:var(--palm-soft);color:var(--palm-d);border-radius:12px;padding:10px 13px;font-size:13px;font-weight:600;margin:16px 20px 0;line-height:1.4}
+.qr-note svg{width:17px;height:17px;flex:none}
+.tracker{margin:16px 20px 0;background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:15px 16px}
+.tracker h4{margin:0 0 12px;font-size:15px;font-weight:800;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tsteps{display:flex;align-items:flex-start}
+.tstep{flex:1;text-align:center;position:relative;font-size:11.5px;font-weight:700;color:var(--muted)}
+.tstep::before{content:"";position:absolute;top:13px;left:-50%;width:100%;height:3px;background:var(--line);border-radius:2px}
+.tstep:first-child::before{display:none}
+.tstep .td{width:27px;height:27px;border-radius:50%;background:#eef1f9;border:2px solid var(--line2);display:grid;place-items:center;margin:0 auto 6px;position:relative;z-index:1;color:#fff}
+.tstep .td svg{width:14px;height:14px}
+.tstep.on{color:var(--ink)}
+.tstep.on::before{background:var(--palm)}
+.tstep.on .td{background:var(--palm);border-color:var(--palm)}
+.tstep.current .td{background:var(--coral);border-color:var(--coral);box-shadow:0 0 0 5px rgba(232,80,47,.18)}
+.cats{display:flex;gap:8px;flex-wrap:wrap;padding:18px 20px 4px}
+.cat{border:1.5px solid var(--line2);background:#fff;border-radius:999px;padding:9px 15px;font-weight:700;font-size:14px;color:var(--ink)}
+.cat.active{background:var(--palm);color:#fff;border-color:var(--palm)}
+.menu{padding:14px 20px 8px;display:flex;flex-direction:column;gap:11px}
+.dish{display:flex;gap:13px;background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:13px;align-items:center}
+.dish.off{opacity:.55}
+.thumb{flex:none;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;color:#fff;position:relative;overflow:hidden;box-shadow:inset 0 0 0 5px rgba(255,255,255,.35)}
+.thumb svg{width:29px;height:29px}
+.thumb-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.dish .info{flex:1;min-width:0}
+.dish h4{margin:0;font-size:15.5px;font-weight:800;line-height:1.25}
+.dish p{margin:3px 0 6px;font-size:13px;color:var(--muted);line-height:1.4}
+.dish .price{font-family:"IBM Plex Mono",monospace;font-weight:700;font-size:15px;color:var(--palm-d)}
+.tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--coral-d);background:var(--coral-soft);border-radius:6px;padding:2px 7px;margin-left:7px;vertical-align:2px}
+.stepper{display:flex;align-items:center;gap:2px;background:#eef1f9;border-radius:999px;padding:3px;flex:none}
+.stepper button{width:36px;height:36px;border-radius:50%;border:0;background:#fff;font-size:19px;font-weight:800;color:var(--ink);display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.stepper button.add{background:var(--coral);color:#fff}
+.stepper .q{min-width:26px;text-align:center;font-weight:800;font-family:"IBM Plex Mono",monospace}
+.add-btn{flex:none;width:42px;height:42px;border-radius:50%;border:0;background:var(--coral);color:#fff;font-size:23px;font-weight:700;display:grid;place-items:center}
+.billbox{margin:14px 20px 0;background:var(--palm-d);color:#fff;border-radius:16px;padding:16px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.billbox small{display:block;color:#c9d6f2;font-size:12.5px;font-weight:600}
+.billbox b{font-size:23px;font-family:"IBM Plex Mono",monospace}
+.billbox.paid{background:var(--palm)}
+.cartbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:min(400px,calc(100vw - 28px));z-index:40}
+.cartbar button{width:100%;box-shadow:0 14px 30px rgba(232,80,47,.38);padding:17px 20px;border-radius:18px;font-size:16px;justify-content:space-between}
+.drawer{position:fixed;inset:0;background:rgba(7,51,43,.55);z-index:50;display:flex;align-items:flex-end;justify-content:center;padding:0 10px}
+.sheet{background:#fbfcfe;width:100%;max-width:452px;max-height:90dvh;overflow:auto;border-radius:26px 26px 0 0;padding:22px 20px calc(26px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));animation:up .25s ease;color:var(--ink)}
+@keyframes up{from{transform:translateY(36px);opacity:.4}}
+.sheet h3{margin:0 0 4px;font-size:22px;font-weight:800;color:var(--palm-d)}
+.sheet .sub2{color:var(--muted);font-size:13.5px;margin:0 0 16px;line-height:1.45}
+.cline{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px dashed var(--line);font-size:15px}
+.cline .cq{font-family:"IBM Plex Mono",monospace;font-weight:700;color:var(--coral-d)}
+.cline .cp{font-family:"IBM Plex Mono",monospace;font-weight:700}
+.note-in{margin:16px 0 4px}
+.total-row{display:flex;justify-content:space-between;font-size:18px;font-weight:800;padding:15px 0 4px}
+.total-row span:last-child{font-family:"IBM Plex Mono",monospace;color:var(--palm-d)}
+.pay-q{font-weight:800;font-size:15px;margin:18px 0 10px}
+.pay-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pay-opt{text-align:left;background:#fff;border:2px solid var(--line2);border-radius:16px;padding:14px;color:var(--ink);transition:border-color .12s,background .12s}
+.pay-opt .pic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;color:#fff;margin-bottom:9px}
+.pay-opt .pic svg{width:19px;height:19px}
+.pay-opt b{display:block;font-size:15px}
+.pay-opt span{display:block;font-size:12.5px;color:var(--muted);line-height:1.4;margin-top:3px}
+.pay-opt.sel{border-color:var(--palm);background:var(--palm-soft)}
+.pay-opt.sel span{color:var(--palm-d)}
+.methods{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0 2px}
+.method{border:2px solid var(--line2);background:#fff;border-radius:999px;padding:10px 17px;font-weight:800;font-size:14px;color:var(--ink);display:inline-flex;gap:8px;align-items:center}
+.method svg{width:17px;height:17px}
+.method.sel{border-color:var(--sea);background:var(--sea-soft);color:var(--sea-d)}
+.demo-note{font-size:12.5px;color:var(--faint);text-align:center;margin:12px 0 0}
+
+/* ---------- cocina ---------- */
+.khead{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:20px 22px 6px}
+.khead h3{margin:0;font-size:26px;font-weight:800}
+.khead p{margin:3px 0 0;color:#a9bade;font-size:13.5px}
+.kstats{display:flex;gap:9px;flex-wrap:wrap}
+.kstat{background:var(--kitchen2);border:1px solid var(--kitchen-line);border-radius:13px;padding:9px 15px;text-align:center}
+.kstat b{display:block;font-size:19px;font-family:"IBM Plex Mono",monospace;line-height:1.1}
+.kstat small{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#a9bade}
+.kcols{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:16px 22px 24px;align-items:start}
+.kcol h4{margin:0 0 11px;font-size:13px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.kcol h4 i{width:10px;height:10px;border-radius:50%;display:block}
+.kcol h4 .cnt{margin-left:auto;background:var(--kitchen2);border-radius:999px;padding:2px 10px;font-family:"IBM Plex Mono",monospace}
+.ticket{background:#fbfcfe;color:var(--ink);border-radius:15px;padding:15px;margin-bottom:12px;box-shadow:0 8px 22px rgba(0,0,0,.3);border-top:6px solid var(--mango)}
+.ticket.prep{border-top-color:var(--coral)}
+.ticket.ready{border-top-color:var(--palm)}
+.ticket .thead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px}
+.ticket .mesa{font-size:22px;font-weight:800;line-height:1;font-family:"Sora",sans-serif}
+.ticket .oid{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--muted)}
+.wait{font-family:"IBM Plex Mono",monospace;font-weight:700;font-size:13px;background:#eef1f9;border-radius:999px;padding:5px 11px;display:inline-flex;gap:6px;align-items:center}
+.wait svg{width:14px;height:14px}
+.wait.late{background:#fde3ec;color:#a61e4d}
+.ticket ul{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:6px;font-size:15px}
+.ticket li{display:flex;gap:9px}
+.ticket li .tq{font-family:"IBM Plex Mono",monospace;font-weight:700;color:var(--coral-d);flex:none}
+.tnote{background:var(--mango-soft);border:1.5px dashed #e8b93e;color:#7a5410;border-radius:10px;padding:9px 12px;font-size:13.5px;font-weight:700;margin-bottom:12px;display:flex;gap:8px}
+.tnote svg{width:16px;height:16px;flex:none;margin-top:1px}
+.ticket .btn{width:100%}
+.kempty{border:1.5px dashed var(--kitchen-line);border-radius:15px;padding:24px 14px;text-align:center;color:#93a5c9;font-size:13.5px;line-height:1.5}
+
+/* ---------- camarero ---------- */
+.whead{padding:22px 20px 4px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.whead h3{margin:0;font-size:25px;font-weight:800;color:var(--palm-d)}
+.whead p{margin:3px 0 0;color:var(--muted);font-size:13.5px}
+.avatar{width:46px;height:46px;border-radius:50%;background:var(--sea);color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px;flex:none;font-family:"Sora",sans-serif}
+.wsec{padding:16px 20px 0}
+.wsec>h4{margin:0 0 11px;font-size:13px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px}
+.wsec>h4 .cnt{background:#eef1f9;color:var(--ink);border-radius:999px;padding:2px 10px;font-family:"IBM Plex Mono",monospace;letter-spacing:0}
+.ready-card{background:var(--palm-soft);border:1.5px solid #c3c9fb;border-radius:17px;padding:16px;margin-bottom:12px}
+.ready-card .rhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;gap:10px}
+.ready-card .mesa{font-size:22px;font-weight:800;color:var(--palm-d);font-family:"Sora",sans-serif}
+.ready-card ul{list-style:none;margin:0 0 13px;padding:0;display:flex;flex-direction:column;gap:5px;font-size:15px}
+.ready-card li .tq{font-family:"IBM Plex Mono",monospace;font-weight:700;color:var(--palm-d)}
+.ready-card .btn{width:100%}
+.bill-card{background:var(--mango-soft);border:1.5px solid #f0d48a;border-radius:17px;padding:16px;margin-bottom:12px}
+.bill-card .brow{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.bill-card .mesa{font-size:20px;font-weight:800;font-family:"Sora",sans-serif}
+.bill-card p{margin:2px 0 0;color:#7a5410;font-size:13.5px;font-weight:600}
+.bill-card .amt{font-family:"IBM Plex Mono",monospace;font-weight:700;font-size:19px}
+.bill-card .btn{width:100%;margin-top:12px}
+.mini-tables{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:24px}
+.mini-t{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:9px 13px;font-size:13.5px;font-weight:700;display:inline-flex;gap:8px;align-items:center}
+.mini-t i{width:9px;height:9px;border-radius:50%;display:block}
+.take-btn{width:100%;padding:16px;border-radius:17px;font-size:16px}
+.order-panel{background:#fff;border:1.5px solid var(--line);border-radius:17px;padding:16px;margin-bottom:6px}
+.order-panel h5{margin:0 0 10px;font-size:14px;font-weight:800}
+.tchips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px}
+.tchip{border:1.5px solid var(--line2);background:#fff;border-radius:999px;padding:8px 13px;font-weight:800;font-size:13.5px;color:var(--ink);display:inline-flex;gap:7px;align-items:center}
+.tchip i{width:8px;height:8px;border-radius:50%;display:block}
+.tchip.sel{background:var(--sea);border-color:var(--sea);color:#fff}
+.order-panel .cats{padding:0 0 4px}
+.order-panel .menu{padding:10px 0 4px}
+.order-panel .dish{padding:10px}
+.order-panel .thumb{width:46px;height:46px}
+.order-panel .thumb svg{width:22px;height:22px}
+.perm-note{display:flex;gap:9px;align-items:center;background:#fde3ec;color:#a61e4d;border-radius:12px;padding:11px 13px;font-size:13.5px;font-weight:600;line-height:1.4}
+.perm-note svg{width:17px;height:17px;flex:none}
+
+/* ---------- admin ---------- */
+.ahead{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:20px 22px 4px}
+.ahead h3{margin:0;font-size:26px;font-weight:800;color:var(--palm-d)}
+.ahead p{margin:3px 0 0;color:var(--muted);font-size:13.5px}
+.atabs{display:flex;gap:8px;flex-wrap:wrap;padding:16px 22px 2px}
+.atab{border:1.5px solid var(--line2);background:#fff;border-radius:999px;padding:10px 17px;font-weight:800;font-size:14px;color:var(--ink);display:inline-flex;gap:8px;align-items:center}
+.atab svg{width:16px;height:16px}
+.atab.active{background:var(--palm-d);border-color:var(--palm-d);color:#fff}
+.astats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:16px 22px 4px}
+.astat{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:15px 17px}
+.astat small{display:block;font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+.astat b{font-size:25px;font-weight:800;font-family:"IBM Plex Mono",monospace;line-height:1;color:var(--palm-d)}
+.astat .delta{display:block;font-size:12.5px;font-weight:700;color:var(--palm);margin-top:5px}
+.agrid{display:grid;grid-template-columns:1fr 330px;gap:16px;padding:16px 22px 22px;align-items:start}
+.panel{background:#fff;border:1.5px solid var(--line);border-radius:18px;padding:18px}
+.panel h4{margin:0 0 3px;font-size:16px;font-weight:800}
+.panel .phint{margin:0 0 14px;font-size:13px;color:var(--muted);line-height:1.45}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;font-weight:700;color:var(--muted);margin-bottom:14px}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.legend i{width:10px;height:10px;border-radius:3px;display:block}
+.floor{display:grid;grid-template-columns:repeat(4,1fr);gap:11px}
+.table-t{
+  border:1.5px solid var(--line);background:#fbfcfe;border-radius:15px;padding:13px 12px;text-align:left;
+  color:var(--ink);transition:border-color .12s,transform .12s;position:relative;
+}
+.table-t:hover{transform:translateY(-2px)}
+.table-t.sel{border-color:var(--palm-d);box-shadow:0 0 0 2px var(--palm-d)}
+.table-t .tn{font-size:21px;font-weight:800;display:flex;justify-content:space-between;align-items:center;font-family:"Sora",sans-serif}
+.table-t .tn i{width:11px;height:11px;border-radius:50%;display:block}
+.table-t small{display:block;color:var(--muted);font-size:12.5px;font-weight:600;margin-top:3px;line-height:1.4}
+.table-t .tt{font-family:"IBM Plex Mono",monospace;font-weight:700;font-size:14px;margin-top:6px;display:block}
+.table-t.libre .tn i{background:#c3cfe4}
+.table-t.ocupada{background:var(--sea-soft);border-color:#b7e3f0}.table-t.ocupada .tn i{background:var(--sea)}
+.table-t.cuenta{background:var(--mango-soft);border-color:#f0d48a}.table-t.cuenta .tn i{background:var(--mango)}
+.detail .qrbox{display:flex;gap:14px;align-items:center;background:#fbfcfe;border:1.5px solid var(--line);border-radius:14px;padding:13px;margin-bottom:14px}
+.detail .qrbox svg{flex:none;border-radius:8px}
+.detail .qrbox b{display:block;font-size:14.5px}
+.detail .qrbox span{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--muted);word-break:break-all}
+.dline{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:14px;align-items:center}
+.dline .dq{font-family:"IBM Plex Mono",monospace;font-weight:700;color:var(--coral-d)}
+.dline .dp{font-family:"IBM Plex Mono",monospace;font-weight:700}
+.detail .btn{width:100%;margin-top:10px}
+.apad{padding:16px 22px 24px;display:flex;flex-direction:column;gap:16px}
+.avail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 26px}
+.avail-item{min-width:0;padding:10px 0;border-bottom:1px dashed var(--line)}
+.avail-row{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14.5px}
+.avail-row .an{font-weight:700}
+.avail-row .acat{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.dish-image-editor{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:8px}
+.dish-image-editor .inp{min-width:0;padding:8px 10px;font-size:12px}
+.dish-image-editor .btn{min-height:38px;padding:8px 10px;font-size:12px;white-space:nowrap}
+.price-ctl{display:flex;align-items:center;gap:7px;flex:none}
+.price-ctl button{width:32px;height:32px;border-radius:50%;border:1.5px solid var(--line2);background:#fff;font-size:17px;font-weight:800;color:var(--palm-d);display:grid;place-items:center}
+.price-ctl .pv{font-family:"IBM Plex Mono",monospace;font-weight:700;min-width:62px;text-align:center}
+.switch{flex:none;width:52px;height:30px;border-radius:999px;border:0;background:#c3cfe4;position:relative;transition:background .15s;padding:0;min-height:30px}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);transition:left .15s}
+.switch.on{background:var(--palm)}
+.switch.on::after{left:25px}
+.switch[disabled]{opacity:.55;cursor:not-allowed}
+.add-form{display:grid;grid-template-columns:minmax(180px,1fr) minmax(180px,1fr) 130px 170px auto;gap:10px;align-items:end}
+.add-form label{font-size:12.5px;font-weight:800;color:var(--muted);display:block;margin-bottom:6px}
+.bar-row{display:grid;grid-template-columns:150px 1fr 84px;gap:12px;align-items:center;padding:8px 0;font-size:14px}
+.bar-row .bl{font-weight:700}
+.bar-track{background:#e9edf6;border-radius:999px;height:14px;overflow:hidden}
+.bar-fill{height:100%;border-radius:999px;transition:width .4s ease}
+.bar-row .bv{font-family:"IBM Plex Mono",monospace;font-weight:700;text-align:right}
+.pay-row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px dashed var(--line);font-size:14.5px;align-items:center}
+.pay-row:last-child{border-bottom:0}
+.pay-row small{display:block;color:var(--muted);font-size:12.5px;font-weight:600;margin-top:2px}
+.pay-row .pv2{font-family:"IBM Plex Mono",monospace;font-weight:700;color:var(--palm-d)}
+.staff-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.staff-card{border:1.5px solid var(--line);border-radius:16px;padding:16px;background:#fbfcfe}
+.staff-head{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.staff-head .avatar{width:44px;height:44px;font-size:17px}
+.staff-head b{display:block;font-size:16px}
+.staff-head span{font-size:13px;color:var(--muted);font-weight:600}
+.perm-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px dashed var(--line);font-size:14px;font-weight:600}
+.add-staff{display:grid;grid-template-columns:1fr 200px auto;gap:10px;align-items:end}
+
+/* toast */
+.toast{
+  position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  transform:translate(-50%,80px);background:var(--palm-d);color:#fff;border-radius:15px;padding:14px 19px;
+  font-weight:700;font-size:15px;box-shadow:0 18px 44px rgba(7,51,43,.45);z-index:60;display:flex;gap:10px;align-items:center;
+  transition:transform .3s ease;max-width:calc(100vw - 32px);text-align:left;
+}
+.toast.show{transform:translate(-50%,0)}
+.toast svg{width:20px;height:20px;color:var(--mango);flex:none}
+
+/* ---------- MenuMasterSoft: marca y producto ---------- */
+.brandbar{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin-bottom:22px}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink)}
+.brand-mark{width:46px;height:46px;border-radius:14px;background:#fff;display:grid;place-items:center;color:#fff;box-shadow:0 10px 22px rgba(8,145,178,.22);flex:none;position:relative;overflow:hidden}
+.brand-mark img{position:absolute;top:0;left:50%;width:auto;height:142%;max-width:none;transform:translateX(-50%)}
+.brand b{font-family:"Sora",sans-serif;font-size:21px;font-weight:800;letter-spacing:-.01em;display:block;line-height:1.1}
+.brand b span{color:var(--palm)}
+.brand small{font-size:12px;color:var(--muted);font-weight:600}
+.brandnav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+.brandnav a{color:var(--muted);text-decoration:none;font-weight:700;font-size:14.5px;padding:9px 13px;border-radius:999px}
+.brandnav a:hover{background:#fff;color:var(--palm-d)}
+.hero-product{
+  background:radial-gradient(720px 380px at 88% -10%,rgba(8,145,178,.5),transparent 62%),radial-gradient(560px 340px at -8% 110%,rgba(255,90,54,.32),transparent 60%),linear-gradient(135deg,#0b1226,#1b2450 62%,#2e2a7a);
+  color:#fff;border-radius:28px;padding:clamp(26px,4.5vw,52px);display:grid;grid-template-columns:1.15fr .85fr;gap:38px;align-items:center;
+  box-shadow:0 30px 70px rgba(13,21,38,.3);
+}
+.hero-product>*{min-width:0}
+.hero-product .eyebrow{color:#a5b4fc}
+.hero-product .sub{color:#c3cdea;font-size:17.5px}
+.hero-ctas{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
+.btn-hero{background:var(--coral);color:#fff;text-decoration:none}
+.btn-hero:hover{filter:brightness(1.08)}
+.btn-ghostlight{background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.35);color:#fff;text-decoration:none}
+.btn-ghostlight:hover{background:rgba(255,255,255,.16)}
+.hero-points{list-style:none;margin:26px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:9px}
+.hero-points li{display:inline-flex;gap:8px;align-items:center;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:8px 14px;font-size:13.5px;font-weight:700}
+.hero-points svg{width:16px;height:16px;color:var(--lime)}
+.tenant-card{background:rgba(255,255,255,.97);color:var(--ink);border-radius:22px;padding:22px;box-shadow:0 24px 50px rgba(0,0,0,.35)}
+.tenant-card h2{font-size:16px;margin:0 0 3px}
+.tenant-card .hint{font-size:13px;color:var(--muted);margin:0 0 15px;line-height:1.45}
+.tenant{display:flex;align-items:center;gap:13px;border:1.5px solid var(--line);border-radius:15px;padding:13px 15px;margin-bottom:10px;background:#fff}
+.tenant .tmark{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:#fff;font-family:"Sora",sans-serif;font-weight:800;font-size:17px;flex:none}
+.tenant b{display:block;font-size:15px}
+.tenant span{font-size:12.5px;color:var(--muted);font-weight:600}
+.tenant .tstate{margin-left:auto;flex:none}
+.tenant.yours{border-style:dashed;border-color:var(--line2);background:#f7f9fd}
+.stack-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}
+.stack-row span{font-family:"IBM Plex Mono",monospace;font-size:12px;font-weight:700;background:var(--palm-soft);color:var(--palm-d);border-radius:8px;padding:6px 10px}
+.demo-head{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;flex-wrap:wrap;margin:44px 0 4px}
+.demo-head h2{font-size:clamp(26px,3.4vw,38px);font-weight:800;letter-spacing:-.015em;margin:8px 0 8px;color:var(--ink)}
+.demo-head p{color:var(--muted);font-size:16px;line-height:1.55;margin:0;max-width:660px}
+.demo-head .top-actions{flex-wrap:wrap;justify-content:flex-end}
+.section{margin-top:56px}
+.section h2{font-size:clamp(26px,3.4vw,38px);font-weight:800;letter-spacing:-.015em;margin:8px 0 10px}
+.section .lead{color:var(--muted);font-size:16.5px;line-height:1.6;max-width:720px;margin:0 0 24px}
+.modules{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.module{background:var(--card);border:1.5px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:0 2px 10px rgba(30,45,90,.06)}
+.module .ric{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;color:#fff;margin-bottom:13px}
+.module .ric svg{width:22px;height:22px}
+.module b{font-family:"Sora",sans-serif;font-size:17px;display:block;margin-bottom:5px}
+.module p{color:var(--muted);font-size:14px;line-height:1.55;margin:0}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.split .panel{padding:24px}
+.split ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:11px;font-size:15px;line-height:1.5;color:var(--muted)}
+.split li{display:flex;gap:10px}
+.split li svg{width:19px;height:19px;flex:none;color:var(--palm);margin-top:2px}
+.split li b{color:var(--ink)}
+.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;align-items:stretch}
+.plan{background:var(--card);border:1.5px solid var(--line);border-radius:var(--radius);padding:24px;display:flex;flex-direction:column;box-shadow:0 2px 10px rgba(30,45,90,.06)}
+.plan.featured{background:linear-gradient(160deg,#141c3d,#2e2a7a);color:#fff;border-color:#2e2a7a;box-shadow:0 24px 50px rgba(46,42,122,.35)}
+.plan h3{margin:0 0 4px;font-size:19px}
+.plan .pdesc{color:var(--muted);font-size:14px;line-height:1.5;margin:0 0 16px}
+.plan.featured .pdesc{color:#c3cdea}
+.plan .price{font-family:"IBM Plex Mono",monospace;font-size:34px;font-weight:700;line-height:1}
+.plan .price small{font-size:14px;color:var(--muted);font-weight:600}
+.plan.featured .price small{color:#c3cdea}
+.plan ul{list-style:none;margin:18px 0 0;padding:0;display:flex;flex-direction:column;gap:10px;font-size:14.5px;line-height:1.45;color:var(--muted)}
+.plan.featured ul{color:#dde4fb}
+.plan li{display:flex;gap:9px}
+.plan li svg{width:17px;height:17px;flex:none;color:var(--lime);margin-top:2px}
+.plan .ptag{align-self:flex-start;margin-bottom:12px}
+@media (max-width:1020px){
+  .hero-product{grid-template-columns:1fr}
+  .modules{grid-template-columns:1fr 1fr}
+  .plans{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .plan:last-child{grid-column:1/-1}
+  .split{grid-template-columns:1fr}
+}
+@media (max-width:560px){
+  .modules{grid-template-columns:1fr}
+  .brandnav{margin-left:0}
+  .hero-product{border-radius:22px}
+  .plans{grid-template-columns:1fr}
+  .plan:last-child{grid-column:auto}
+  .tenant{gap:9px;padding:11px 12px}
+  .tenant .tmark{width:36px;height:36px}
+  .tenant>span:nth-child(2){flex:1;min-width:72px}
+  .tenant .tstate{padding:5px 8px;font-size:10.5px}
+}
+
+footer{margin-top:44px;color:var(--muted);font-size:13.5px;line-height:1.65;max-width:780px}
+footer b{color:var(--ink)}
+.foot-brand{display:flex;align-items:center;gap:10px;margin-bottom:10px;color:var(--ink);font-family:"Sora",sans-serif;font-weight:800}
+
+@media (max-width:1020px){
+  .stage{grid-template-columns:1fr}
+  .side{position:static;order:2}
+  .device-wrap{order:1}
+  .agrid{grid-template-columns:1fr}
+}
+@media (max-width:720px){
+  .wrap{padding:20px 14px 60px}
+  .brandbar{gap:14px}
+  .brandnav{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  .brandnav a{text-align:center;padding:9px 6px;font-size:13px}
+  .demo-head .top-actions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .demo-head .restaurant-switch{grid-column:1/-1;justify-content:space-between}
+  .demo-head .restaurant-switch select{flex:1;min-width:0;max-width:230px}
+  .demo-head .top-actions>a,.demo-head .top-actions>button{width:100%;min-width:0;justify-content:center;padding:10px 8px;font-size:12px;text-align:center;white-space:normal}
+  .roles{grid-template-columns:1fr 1fr;gap:10px}
+  .role{padding:14px}
+  .kcols{grid-template-columns:1fr;padding:14px 16px 20px}
+  .astats{grid-template-columns:1fr 1fr;padding:14px 16px 2px}
+  .agrid{padding:14px 16px 18px}
+  .apad{padding:14px 16px 20px}
+  .atabs{padding:14px 16px 2px}
+  .floor{grid-template-columns:repeat(3,1fr)}
+  .avail-grid{grid-template-columns:1fr}
+  .staff-grid{grid-template-columns:1fr}
+  .add-form{grid-template-columns:1fr 1fr}
+  .add-staff{grid-template-columns:1fr}
+  .bar-row{grid-template-columns:108px 1fr 74px}
+  .screen{min-height:600px}
+  .khead,.ahead{padding:18px 16px 4px}
+  .pay-opts{grid-template-columns:1fr}
+}
+@media (max-width:380px){
+  .tenant{flex-wrap:wrap}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+}
+body.panel-only{padding:0;background:var(--bg);background-image:none}
+body.panel-only>.band,body.panel-only .brandbar,body.panel-only .hero-product,body.panel-only .demo-head,
+body.panel-only .roles,body.panel-only .side,body.panel-only .section,body.panel-only footer{display:none!important}
+body.panel-only .wrap{max-width:none;margin:0;padding:0}
+body.panel-only .stage{display:block;min-height:100vh;min-height:100dvh;margin:0}
+body.panel-only .device-wrap{width:100%;min-width:0}
+body.panel-only .device{height:auto;max-width:none;margin:0;border:0;border-radius:0;box-shadow:none;overflow:visible}
+body.panel-only .device.phone{width:min(100%,432px);max-width:432px;margin:0 auto;border-radius:0}
+body.panel-only .device.wide{width:100%;max-width:none}
+body.panel-only .chrome{display:none}
+body.panel-only .screen{min-height:100vh;min-height:100dvh}
+</style>
+</head>
+<body>
+<div class="band" aria-hidden="true"></div>
+<div class="wrap">
+  <div class="brandbar">
+    <a class="brand" href="#" aria-label="MenuMasterSoft, inicio">
+      <span class="brand-mark"><img src="MenuMasterSoft/assets/logo.jpg" alt=""></span>
+      <span><b>MenuMaster<span>Soft</span></b><small>Software para restaurantes</small></span>
+    </a>
+    <nav class="brandnav" aria-label="Secciones">
+      <a href="#demo">Demo en vivo</a>
+      <a href="#producto">Producto</a>
+      <a href="#planes">Planes</a>
+    </nav>
+  </div>
+
+  <header class="hero-product">
+    <div>
+      <span class="eyebrow"><span class="dot"></span> Tu marca, lista para vender a otros restaurantes</span>
+      <h1>El sistema que pone tu restaurante <em>en automático.</em></h1>
+      <p class="sub">MenuMasterSoft conecta al cliente, la cocina, los camareros y la administración en una sola aplicación: el cliente escanea el QR de su mesa, pide y elige pagar al pedir o al final; cocina prepara sin papeles; el camarero entrega y también toma pedidos; y el dueño lo controla todo desde su panel.</p>
+      <div class="hero-ctas">
+        <a class="btn btn-hero" href="#demo">Probar la demo en vivo</a>
+        <a class="btn btn-ghostlight" href="#planes">Ver planes para restaurantes</a>
+      </div>
+      <ul class="hero-points">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Sin descargar ninguna app</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Pedidos en vivo, sin papeles</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Cada restaurante con su marca</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Sin comprar un TPV caro</li>
+      </ul>
+    </div>
+    <div class="tenant-card" aria-label="Cómo se organiza MenuMasterSoft para varios restaurantes">
+      <h2>Una plataforma, muchos restaurantes</h2>
+      <p class="hint">Cada local entra con su nombre, su carta, sus mesas y su equipo. Los datos nunca se mezclan entre restaurantes.</p>
+      <div class="tenant">
+        <span class="tmark" id="tenantMark" style="background:#0e7c5b">K</span>
+        <span><b id="tenantName">Restaurante KOSTA</b><span id="tenantCuisine">Tu restaurante de ejemplo · cocina costeña</span></span>
+        <span class="pill green tstate">En la demo</span>
+      </div>
+      <div class="tenant yours">
+        <span class="tmark" style="background:var(--palm)">+</span>
+        <span><b>El restaurante de tu amigo</b><span>Primer cliente piloto, con su propia carta</span></span>
+        <span class="pill sea tstate">Siguiente</span>
+      </div>
+      <div class="tenant yours">
+        <span class="tmark" style="background:var(--sea)">+</span>
+        <span><b>Otros restaurantes</b><span>La misma app, cada uno con su marca</span></span>
+        <span class="pill grey tstate">Al crecer</span>
+      </div>
+      <div class="stack-row" aria-label="Tecnología de la versión real">
+        <span>React</span><span>PHP</span><span>MySQL</span><span>Multi-restaurante</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="demo-head" id="demo">
+    <div>
+      <span class="eyebrow"><span class="dot"></span> Demo interactiva</span>
+      <h2 id="demoRestaurantTitle">Así lo vería Restaurante KOSTA</h2>
+      <p id="demoRestaurantCopy">KOSTA es el restaurante de ejemplo dentro de MenuMasterSoft, con su carta de desayunos y cocina costeña. Cambia de pantalla y completa un servicio entero: pedir, preparar, entregar, cobrar y liberar la mesa.</p>
+    </div>
+    <div class="top-actions">
+      <label class="restaurant-switch">Elegir restaurante<select id="restaurantSelect" aria-label="Elegir restaurante"><option value="kosta">KOSTA</option><option value="nazca">NAZCA</option></select></label>
+      <a class="btn-ghost" href="MenuMasterSoft/cliente.html?restaurantId=kosta" data-restaurant-link="MenuMasterSoft/cliente.html" aria-label="Abrir la carta del cliente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6"/></svg>Abrir cliente</a>
+      <a class="btn-ghost" href="MenuMasterSoft/cocina.html?restaurantId=kosta" data-restaurant-link="MenuMasterSoft/cocina.html">Abrir cocina</a>
+      <a class="btn-ghost" href="MenuMasterSoft/camarero.html?restaurantId=kosta" data-restaurant-link="MenuMasterSoft/camarero.html">Abrir camarero</a>
+      <a class="btn-ghost" href="MenuMasterSoft/administrador.html?restaurantId=kosta" data-restaurant-link="MenuMasterSoft/administrador.html">Abrir administrador</a>
+      <button class="btn-ghost" data-action="reset" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Reiniciar demo</button>
+    </div>
+  </div>
+
+  <nav class="roles" id="roles" aria-label="Pantallas de MenuMasterSoft"></nav>
+
+  <div class="stage">
+    <aside class="side">
+      <section class="card">
+        <h2>Prueba el flujo completo</h2>
+        <p class="hint">Sigue estos cinco pasos cambiando de pantalla, igual que pasaría en un servicio real.</p>
+        <ol class="steps" id="steps"></ol>
+      </section>
+      <section class="card">
+        <h2>Empezamos limpio con React</h2>
+        <p class="hint">Esta página muestra cómo quedaría. La versión real se construye desde cero, sin reutilizar tu prueba anterior:</p>
+        <div class="tech-flow" aria-hidden="true">
+          <span class="tech-node">React<br>4 pantallas</span><span class="tech-arrow">→</span>
+          <span class="tech-node php">PHP<br>API</span><span class="tech-arrow">→</span>
+          <span class="tech-node">MySQL<br>multi-restaurante</span>
+        </div>
+        <ul class="tech-list" id="techList"></ul>
+      </section>
+      <section class="card">
+        <h2>Actividad en vivo</h2>
+        <p class="hint">Cada acción queda registrada al instante, como la vería el administrador.</p>
+        <ul class="log" id="log"></ul>
+      </section>
+    </aside>
+
+    <div class="device-wrap">
+      <div class="device phone" id="device">
+        <div class="chrome">
+          <span class="dots"><i></i><i></i><i></i></span>
+          <span class="url" id="chromeUrl">menumastersoft.com/kosta/mesa/5</span>
+          <span class="mono" style="font-size:12px" id="chromeClock"></span>
+        </div>
+        <div class="screen" id="screen"></div>
+      </div>
+    </div>
+  </div>
+
+  <section class="section" id="producto">
+    <span class="eyebrow">El producto</span>
+    <h2>Cuatro pantallas, un solo servicio</h2>
+    <p class="lead">Esto es lo que le enseñas a un restaurante cuando le ofreces MenuMasterSoft: no una carta digital suelta, sino el servicio completo conectado, del QR de la mesa a la caja.</p>
+    <div class="modules">
+      <article class="module"><span class="ric" style="background:var(--coral)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M18 18h3v3h-3z"/></svg></span><b>Cliente · QR en la mesa</b><p>Escanea, ve la carta con la marca del restaurante, pide sin esperar y elige pagar al pedir o al final, con tarjeta o Bizum.</p></article>
+      <article class="module"><span class="ric" style="background:#0b1226"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13.9A4 4 0 0 1 7.4 6a5.5 5.5 0 0 1 9.2 0A4 4 0 0 1 18 13.9V18H6z"/><path d="M6 21h12"/></svg></span><b>Cocina · pantalla en vivo</b><p>Los pedidos entran solos, con su mesa, sus notas y el tiempo de espera. Cocina marca preparando y listo, sin gritos ni papeles.</p></article>
+      <article class="module"><span class="ric" style="background:var(--sea)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg></span><b>Camarero · app móvil</b><p>Recibe el aviso de platos listos, entrega, cobra cuentas y también toma pedidos él mismo para quien prefiera pedir de viva voz.</p></article>
+      <article class="module"><span class="ric" style="background:var(--palm)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><b>Administrador · panel en PC</b><p>Mesas y sus QR, carta y precios, ventas del día y equipo con permisos. Todo lo del local, de un vistazo.</p></article>
+    </div>
+  </section>
+
+  <section class="section">
+    <span class="eyebrow">Pensado para venderlo</span>
+    <h2>Tu marca manda; cada restaurante, la suya</h2>
+    <p class="lead">MenuMasterSoft es el producto que vendes. Dentro, cada restaurante ve su propio nombre, su carta y sus colores, como KOSTA en la demo. Tú cobras la cuota; ellos no ven a los demás locales.</p>
+    <div class="split">
+      <div class="panel"><h4>Lo que gana el restaurante</h4><p class="phint">El argumento de venta, en su idioma:</p><ul>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>Menos esperas:</b> el cliente pide en cuanto se sienta, sin esperar a que el camarero pase.</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>Menos errores:</b> el pedido llega a cocina tal como lo escribió el cliente, con sus notas.</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>Cobro sin fricción:</b> pagar al pedir o al final, desde el móvil, y la mesa se libera sola.</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>Sin inversión fuerte:</b> funciona con los móviles y pantallas que ya tiene el local.</span></li>
+      </ul></div>
+      <div class="panel"><h4>Lo que ganas tú</h4><p class="phint">Un producto propio, no un encargo para un solo local:</p><ul>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>Una sola base de código</b> en React, PHP y MySQL que sirve a todos tus clientes.</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>Ingreso recurrente:</b> cuota mensual por local, con planes según el tamaño.</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>Alta rápida:</b> nuevo restaurante con su carta, mesas y QR sin programar nada nuevo.</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>Datos separados:</b> cada restaurante solo ve lo suyo, con usuarios y permisos por rol.</span></li>
+      </ul></div>
+    </div>
+  </section>
+
+  <section class="section" id="planes">
+    <span class="eyebrow">Planes</span>
+    <h2>Una cuota mensual por local</h2>
+    <p class="lead">Así se presentaría la oferta. Los precios son un ejemplo para visualizarla; los ajustas tú antes de ofrecerla.</p>
+    <div class="plans">
+      <article class="plan"><h3>Esencial</h3><p class="pdesc">Para bares y locales pequeños que quieren dejar el papel.</p><div class="price">39 €<small> /mes por local</small></div><ul>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Carta con QR por mesa y pedidos desde el móvil</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Pantalla de cocina en vivo</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Panel de mesas, carta y precios</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Hasta 12 mesas</span></li>
+      </ul></article>
+      <article class="plan featured"><span class="pill amber ptag">El que venderías primero</span><h3>Profesional</h3><p class="pdesc">El servicio completo, como el de la demo de KOSTA.</p><div class="price">69 €<small> /mes por local</small></div><ul>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Todo lo del plan Esencial</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>App de camareros: entrega, cobro y pedidos</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Pago al pedir o al final, tarjeta y Bizum</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Ventas del día y equipo con permisos</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Mesas ilimitadas</span></li>
+      </ul></article>
+      <article class="plan"><h3>Cadenas</h3><p class="pdesc">Para quien tiene varios locales bajo la misma marca.</p><div class="price">A medida</div><ul>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Varios locales en una sola cuenta</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Carta y precios por local o compartidos</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Informes comparados entre locales</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Soporte prioritario</span></li>
+      </ul></article>
+    </div>
+  </section>
+
+  <footer>
+    <div class="foot-brand"><span class="brand-mark" style="width:34px;height:34px;border-radius:10px"><img src="MenuMasterSoft/assets/logo.jpg" alt=""></span>MenuMasterSoft</div>
+    <b>El siguiente paso:</b> construir el MVP limpio en React, PHP y MySQL —login por restaurante, menú por QR y pedidos en vivo— y probarlo un fin de semana en el restaurante de tu amigo como primer piloto. Los datos de esta demo son de ejemplo y se reinician al recargar.
+  </footer>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="MenuMasterSoft/js/app.js?v=20261230"></script>
+</body>
+</html>
