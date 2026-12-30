@@ -394,11 +394,11 @@ function loadRestaurantData(){
       tenantMark.style.background=RESTAURANT.heroColor;
     }
     var tenantCuisine=document.getElementById("tenantCuisine");
-    if(tenantCuisine) tenantCuisine.textContent="Tu restaurante de ejemplo · "+RESTAURANT.cuisine.toLowerCase();
+    if(tenantCuisine) tenantCuisine.textContent="Especialidad: "+RESTAURANT.cuisine.toLowerCase();
     var demoTitle=document.getElementById("demoRestaurantTitle");
-    if(demoTitle) demoTitle.textContent="Así lo vería Restaurante "+RESTAURANT.name;
+    if(demoTitle) demoTitle.textContent="Demo en vivo de Restaurante "+RESTAURANT.name;
     var demoCopy=document.getElementById("demoRestaurantCopy");
-    if(demoCopy) demoCopy.textContent=RESTAURANT.name+" es el restaurante de ejemplo dentro de MenuMasterSoft, con su carta de "+RESTAURANT.cuisine.toLowerCase()+". Cambia de pantalla y completa un servicio entero: pedir, preparar, entregar, cobrar y liberar la mesa.";
+    if(demoCopy) demoCopy.textContent="Recorre cómo trabaja "+RESTAURANT.name+" con MenuMasterSoft: el cliente envía su pedido, cocina lo prepara y el equipo de sala completa el servicio.";
     var select=document.getElementById("restaurantSelect");
     if(select){
       select.innerHTML=Object.keys(RESTAURANTS).map(function(slug){
@@ -745,10 +745,10 @@ function openTableSession(tableNumber){
 
 /* ============ cabecera: roles, pasos, tecnología, registro ============ */
 var ROLES=[
-  {id:"cliente",  name:"Cliente",       desc:"Móvil · QR, pide y paga como quiera",   icon:"qr",   color:"#e8502f", device:"phone"},
-  {id:"cocina",   name:"Cocina",        desc:"Pantalla · pedidos que entran y salen", icon:"chef", color:"#0b1226", device:"wide"},
-  {id:"camarero", name:"Camarero",      desc:"App móvil · entrega y toma pedidos",    icon:"bell", color:"#0e86a8", device:"phone"},
-  {id:"admin",    name:"Administrador", desc:"PC · mesas, carta, ventas y equipo",    icon:"grid", color:"#c2255c", device:"wide"}
+  {id:"cliente",  name:"Cliente",       desc:"Carta QR · pedidos desde la mesa",        icon:"qr",   color:"#e8502f", device:"phone"},
+  {id:"cocina",   name:"Cocina",        desc:"Pedidos nuevos · seguimiento en directo", icon:"chef", color:"#0b1226", device:"wide"},
+  {id:"camarero", name:"Camarero",      desc:"Entrega pedidos · atiende las mesas",    icon:"bell", color:"#0e86a8", device:"phone"},
+  {id:"admin",    name:"Administrador", desc:"Mesas, carta, ventas y equipo",           icon:"grid", color:"#c2255c", device:"wide"}
 ];
 function roleBadge(id){
   if(id==="cocina") return S.orders.filter(function(o){return o.status==="nuevo";}).length;
@@ -768,11 +768,11 @@ function renderRoles(){
   }).join("");
 }
 var STEPS=[
-  {who:"Cliente",      txt:"Pide desde la mesa {table} y elige pagar al pedir o al final", flag:"ordered"},
-  {who:"Cocina",       txt:"Marca el pedido como preparando y luego listo",            flag:"cooked"},
-  {who:"Camarero",     txt:"Entrega los platos en la mesa {table} (o toma pedidos él)",      flag:"delivered"},
-  {who:"Cliente",      txt:"Pide la cuenta y paga desde el móvil, si no pagó antes",   flag:"bill"},
-  {who:"Mesa libre",   txt:"La mesa se libera sola al pagar, o la cobra el admin",     flag:"freed"}
+  {who:"Cliente",      txt:"Consulta la carta y envía su pedido desde la mesa {table}", flag:"ordered"},
+  {who:"Cocina",       txt:"Recibe el pedido y actualiza su preparación",              flag:"cooked"},
+  {who:"Camarero",     txt:"Recibe el aviso y entrega el pedido en la mesa {table}",   flag:"delivered"},
+  {who:"Cliente",      txt:"Solicita la cuenta desde su móvil",                        flag:"bill"},
+  {who:"Tu equipo",    txt:"Gestiona el cobro y deja la mesa lista para el siguiente servicio", flag:"freed"}
 ];
 function renderSteps(){
   var firstPending=true;
@@ -786,10 +786,10 @@ function renderSteps(){
 }
 function renderTech(){
   var items=[
-    {icon:"bolt", color:"#4f46e5", html:"<b>React en las pantallas:</b> cliente, cocina, camarero y administrador como una sola aplicación, actualizada en vivo."},
-    {icon:"db",   color:"#0b1226", html:"<b>PHP y MySQL detrás:</b> API y base de datos multi-restaurante: cada local con sus mesas, carta, usuarios y permisos."},
-    {icon:"card", color:"#0891b2", html:"<b>Pagos seguros:</b> pasarela de tarjeta y Bizum; el cliente elige pagar al pedir o al pedir la cuenta."},
-    {icon:"qr",   color:"#ff5a36", html:"<b>Un QR por mesa y local:</b> cada código abre la carta de ese restaurante, ya asociada a su mesa, sin descargar ninguna app."}
+    {icon:"bolt", color:"#4f46e5", html:"<b>Carta QR por mesa:</b> tus clientes consultan el menú desde el móvil, sin descargar una aplicación."},
+    {icon:"db",   color:"#0b1226", html:"<b>Pedidos conectados:</b> cocina recibe el pedido con su mesa y las indicaciones del cliente."},
+    {icon:"card", color:"#0891b2", html:"<b>Servicio coordinado:</b> sala recibe avisos cuando los platos están listos y puede organizar las entregas."},
+    {icon:"qr",   color:"#ff5a36", html:"<b>Control del local:</b> gestiona mesas, carta, precios y permisos desde el panel de administración."}
   ];
   document.getElementById("techList").innerHTML = items.map(function(it){
     return '<li><span class="tic" style="background:'+it.color+'">'+icon(it.icon)+'</span><span>'+it.html+'</span></li>';
