@@ -89,6 +89,13 @@ try {
 
         $orderQuery = $pdo->prepare(
             'SELECT order_id, order_number AS id, table_id, source, status, payment_status,
+                    payment_timing AS paymentTiming,
+                    COALESCE((
+                      SELECT SUM(oi.quantity * oi.unit_price)
+                      FROM order_items oi
+                      WHERE oi.restaurant_id = restaurant_orders.restaurant_id
+                        AND oi.order_id = restaurant_orders.order_id
+                    ), 0) AS total,
                     note, TIMESTAMPDIFF(MINUTE, created_at, NOW()) AS minutesAgo
              FROM restaurant_orders
              WHERE restaurant_id = ? AND status <> "cancelado"
@@ -97,7 +104,7 @@ try {
         $orderQuery->execute([$restaurantId]);
         $orderRows = $orderQuery->fetchAll();
         $itemQuery = $pdo->prepare(
-            'SELECT mi.item_key AS id, oi.quantity AS qty
+            'SELECT mi.item_key AS id, oi.quantity AS qty, oi.unit_price AS price
              FROM order_items oi
              INNER JOIN menu_items mi
                ON mi.restaurant_id = oi.restaurant_id AND mi.menu_item_id = oi.menu_item_id
@@ -110,11 +117,18 @@ try {
         foreach ($orderRows as $order) {
             $itemQuery->execute([$restaurantId, (int)$order['order_id']]);
             $tableNumberQuery->execute([$restaurantId, (int)$order['table_id']]);
+            $orderItems = array_map(static function (array $item): array {
+                $item['qty'] = (int)$item['qty'];
+                $item['price'] = (float)$item['price'];
+                return $item;
+            }, $itemQuery->fetchAll());
             $orders[] = [
                 'id' => $order['id'],
                 'table' => (int)$tableNumberQuery->fetchColumn(),
-                'items' => $itemQuery->fetchAll(),
+                'items' => $orderItems,
                 'status' => $order['status'],
+                'total' => (float)$order['total'],
+                'paymentTiming' => $order['paymentTiming'],
                 'minutesAgo' => (int)$order['minutesAgo'],
                 'note' => $order['note'],
                 'paid' => $order['payment_status'] === 'pagado',

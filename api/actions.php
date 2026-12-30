@@ -14,7 +14,7 @@ try {
     if (!preg_match('/^[a-z0-9-]{1,80}$/', $restaurantSlug)
         || !in_array($action, [
             'request_bill', 'free_table', 'pay_table', 'set_price',
-            'set_availability', 'set_image_url', 'add_menu_item', 'add_staff',
+            'set_availability', 'set_image_url', 'set_staff_permission', 'add_menu_item', 'add_staff',
         ], true)) {
         apiResponse(['error' => 'La acción o el restaurante no son válidos.'], 400);
     }
@@ -28,6 +28,7 @@ try {
     }
     $restaurantId = (int)$restaurantId;
     $pdo->beginTransaction();
+    $createdStaffKey = null;
 
     if (in_array($action, ['request_bill', 'free_table', 'pay_table'], true)) {
         $tableNumber = filter_var($input['tableNumber'] ?? null, FILTER_VALIDATE_INT);
@@ -196,6 +197,38 @@ try {
                 apiResponse(['error' => 'No existe ese plato en la carta.'], 404);
             }
         }
+    } elseif ($action === 'set_staff_permission') {
+        $staffKey = trim((string)($input['staffId'] ?? ''));
+        $permissionCode = $input['permission'] ?? '';
+        if (!preg_match('/^[\p{L}\p{N}_-]{1,100}$/u', $staffKey)
+            || !in_array($permissionCode, ['pedidos', 'cobrar', 'carta'], true)
+            || !array_key_exists('allowed', $input) || !is_bool($input['allowed'])) {
+            $pdo->rollBack();
+            apiResponse(['error' => 'El permiso o el empleado no son válidos.'], 400);
+        }
+
+        $permissionUpdate = $pdo->prepare(
+            'UPDATE staff_permissions sp
+             INNER JOIN restaurant_staff rs ON rs.staff_id = sp.staff_id
+             SET sp.is_allowed = ?
+             WHERE rs.restaurant_id = ? AND rs.staff_key = ? AND sp.permission_code = ?'
+        );
+        $permissionUpdate->execute([
+            $input['allowed'] ? 1 : 0, $restaurantId, $staffKey, $permissionCode,
+        ]);
+        if ($permissionUpdate->rowCount() === 0) {
+            $permissionExists = $pdo->prepare(
+                'SELECT 1
+                 FROM restaurant_staff rs
+                 INNER JOIN staff_permissions sp ON sp.staff_id = rs.staff_id
+                 WHERE rs.restaurant_id = ? AND rs.staff_key = ? AND sp.permission_code = ?'
+            );
+            $permissionExists->execute([$restaurantId, $staffKey, $permissionCode]);
+            if (!$permissionExists->fetchColumn()) {
+                $pdo->rollBack();
+                apiResponse(['error' => 'No existe ese empleado o permiso.'], 404);
+            }
+        }
     } elseif ($action === 'add_menu_item') {
         $name = trim((string)($input['name'] ?? ''));
         $description = trim((string)($input['description'] ?? ''));
@@ -246,6 +279,7 @@ try {
             apiResponse(['error' => 'Revisa el nombre, el cargo y la zona del empleado.'], 400);
         }
         $staffKey = 'staff-' . bin2hex(random_bytes(6));
+        $createdStaffKey = $staffKey;
         $color = preg_match('/^#[0-9a-fA-F]{6}$/', (string)($input['color'] ?? ''))
             ? $input['color']
             : '#0e86a8';
@@ -264,7 +298,11 @@ try {
     }
 
     $pdo->commit();
-    apiResponse(['success' => true]);
+    $result = ['success' => true];
+    if ($createdStaffKey !== null) {
+        $result['staffId'] = $createdStaffKey;
+    }
+    apiResponse($result);
 } catch (Throwable $error) {
     if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
         $pdo->rollBack();

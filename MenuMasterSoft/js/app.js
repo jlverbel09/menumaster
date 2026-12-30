@@ -12,8 +12,15 @@ var ordersApiUrl = new URL("../../api/orders.php", document.currentScript.src).h
 var orderStatusApiUrl = new URL("../../api/order-status.php", document.currentScript.src).href;
 var actionsApiUrl = new URL("../../api/actions.php", document.currentScript.src).href;
 var restaurantAssetsUrl = new URL("../", document.currentScript.src).href;
+var restaurantSyncTimer = null;
+var restaurantSyncing = false;
+var lastLocalWriteAt = 0;
+var localWritesInFlight = 0;
+var lastRestaurantSnapshot = "";
 
 function saveOrderToServer(order, localOrder){
+  lastLocalWriteAt=Date.now();
+  localWritesInFlight+=1;
   return fetch(ordersApiUrl,{
     method:"POST",
     headers:{"Content-Type":"application/json"},
@@ -29,10 +36,15 @@ function saveOrderToServer(order, localOrder){
   }).catch(function(error){
     toast(error.message);
     console.error(error);
+  }).finally(function(){
+    localWritesInFlight-=1;
+    lastLocalWriteAt=Date.now();
   });
 }
 
 function saveOrderStatusToServer(order, previousStatus){
+  lastLocalWriteAt=Date.now();
+  localWritesInFlight+=1;
   return fetch(orderStatusApiUrl,{
     method:"POST",
     headers:{"Content-Type":"application/json"},
@@ -47,10 +59,15 @@ function saveOrderStatusToServer(order, previousStatus){
     render();
     toast(error.message);
     console.error(error);
+  }).finally(function(){
+    localWritesInFlight-=1;
+    lastLocalWriteAt=Date.now();
   });
 }
 
 function saveDemoAction(action){
+  lastLocalWriteAt=Date.now();
+  localWritesInFlight+=1;
   return fetch(actionsApiUrl,{
     method:"POST",
     headers:{"Content-Type":"application/json"},
@@ -63,11 +80,90 @@ function saveDemoAction(action){
   }).catch(function(error){
     toast(error.message);
     console.error(error);
+  }).finally(function(){
+    localWritesInFlight-=1;
+    lastLocalWriteAt=Date.now();
+  });
+}
+
+function hasActiveEditor(){
+  var active=document.activeElement;
+  return active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
+}
+
+function applyRestaurantSnapshot(data){
+  var updated=data.restaurants && data.restaurants[RESTAURANT.id];
+  if(!updated) throw new Error("La respuesta del servidor no incluye este restaurante.");
+
+  var snapshot=JSON.stringify(updated);
+  if(snapshot===lastRestaurantSnapshot) return;
+  if(hasActiveEditor()) return;
+  lastRestaurantSnapshot=snapshot;
+  RESTAURANTS=data.restaurants;
+  RESTAURANT=updated;
+  MENU=JSON.parse(JSON.stringify(updated.menu));
+  BASE_MENU=JSON.parse(JSON.stringify(updated.menu));
+  CATS=updated.categories;
+  dishById={};
+  MENU.forEach(function(dish){dishById[dish.id]=dish;});
+
+  var unavailable={};
+  MENU.forEach(function(dish){if(!dish.available) unavailable[dish.id]=true;});
+  S.unavailable=unavailable;
+  [S.cart,S.wCart].forEach(function(cart){
+    Object.keys(cart).forEach(function(id){
+      if(!dishById[id] || !dishById[id].available) delete cart[id];
+    });
+  });
+  if(CATS.indexOf(S.cat)===-1) S.cat="Todo";
+  if(CATS.indexOf(S.wCat)===-1) S.wCat="Todo";
+
+  S.tables={};
+  for(var i=1;i<=RESTAURANT.tableCount;i++) S.tables[i]={n:i,state:"libre",guests:0,since:null};
+  updated.demo.tables.forEach(function(table){
+    S.tables[table.id]={n:table.id,state:table.state,guests:table.guests,since:minsAgo(table.minutesAgo)};
+  });
+  S.orders=updated.demo.orders.map(function(order){
+    return {
+      id:order.id,table:order.table,items:order.items,status:order.status,
+      at:minsAgo(order.minutesAgo),note:order.note||"",paid:!!order.paid,source:order.source||"cliente"
+    };
+  });
+  S.sales=updated.demo.sales;
+  S.ordersToday=updated.demo.ordersToday;
+  S.payments=updated.demo.payments.map(function(payment){
+    return {table:payment.table,amount:payment.amount,method:payment.method,at:minsAgo(payment.minutesAgo)};
+  });
+  S.catSales=JSON.parse(JSON.stringify(updated.demo.categorySales));
+  S.methodSales=JSON.parse(JSON.stringify(updated.demo.methodSales));
+  S.staff=JSON.parse(JSON.stringify(updated.staff));
+  render();
+}
+
+function syncRestaurantData(){
+  if(restaurantSyncing || localWritesInFlight>0 || document.hidden
+    || Date.now()-lastLocalWriteAt<2000 || hasActiveEditor()) return;
+  restaurantSyncing=true;
+  fetch(restaurantDataUrl,{cache:"no-store"}).then(function(response){
+    if(!response.ok) throw new Error("No se pudieron sincronizar los datos del restaurante.");
+    return response.json();
+  }).then(applyRestaurantSnapshot).catch(function(error){
+    console.error("Error al sincronizar la pantalla del restaurante:",error);
+  }).finally(function(){
+    restaurantSyncing=false;
+  });
+}
+
+function startRestaurantSync(){
+  if(restaurantSyncTimer!==null) return;
+  restaurantSyncTimer=window.setInterval(syncRestaurantData,3000);
+  document.addEventListener("visibilitychange",function(){
+    if(!document.hidden) syncRestaurantData();
   });
 }
 
 function loadRestaurantData(){
-  return fetch(restaurantDataUrl).then(function(response){
+  return fetch(restaurantDataUrl,{cache:"no-store"}).then(function(response){
     if(!response.ok) throw new Error("No se pudieron cargar los datos de restaurantes desde el servidor.");
     return response.json();
   }).then(function(data){
@@ -118,6 +214,8 @@ function loadRestaurantData(){
       document.body.classList.add("panel-only");
     }
     render();
+    lastRestaurantSnapshot=JSON.stringify(RESTAURANT);
+    startRestaurantSync();
     return RESTAURANT;
   }).catch(function(error){
     var screen=document.getElementById("screen");
@@ -220,7 +318,10 @@ function elapsed(ts){
   return Math.floor(m/60)+" h "+(m%60)+" min";
 }
 function esc(s){ return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
-function orderTotal(o){ return o.items.reduce(function(s,it){return s+dishById[it.id].price*it.qty;},0); }
+function orderItemPrice(item){
+  return typeof item.price==="number"?item.price:dishById[item.id].price;
+}
+function orderTotal(o){ return o.items.reduce(function(s,it){return s+orderItemPrice(it)*it.qty;},0); }
 function tableOrders(n){ return S.orders.filter(function(o){return o.table===n;}); }
 function tableTotal(n){ return tableOrders(n).reduce(function(s,o){return s+orderTotal(o);},0); }
 function tableDue(n){ return tableOrders(n).filter(function(o){return !o.paid;}).reduce(function(s,o){return s+orderTotal(o);},0); }
@@ -237,7 +338,7 @@ function recordPayment(table, amount, method, orders){
   (orders||[]).forEach(function(o){
     o.items.forEach(function(it){
       var d=dishById[it.id];
-      S.catSales[d.cat] = (S.catSales[d.cat]||0) + d.price*it.qty;
+      S.catSales[d.cat] = (S.catSales[d.cat]||0) + orderItemPrice(it)*it.qty;
     });
   });
 }
@@ -442,7 +543,7 @@ function billSheet(){
   var due=tableDue(tableId);
   var lines=tableOrders(tableId).filter(function(o){return !o.paid;}).map(function(o){
     return o.items.map(function(it){
-      return '<div class="cline"><span><span class="cq">'+it.qty+'×</span> '+esc(dishById[it.id].name)+'</span><span class="cp">'+eur(dishById[it.id].price*it.qty)+'</span></div>';
+      return '<div class="cline"><span><span class="cq">'+it.qty+'×</span> '+esc(dishById[it.id].name)+'</span><span class="cp">'+eur(orderItemPrice(it)*it.qty)+'</span></div>';
     }).join("");
   }).join("");
   return '<div class="drawer" data-action="close-sheet-bg"><div class="sheet" role="dialog" aria-label="Tu cuenta">'
@@ -624,7 +725,7 @@ function adminSalon(tables){
   if(selOrders.length){
     html+=selOrders.map(function(o){
       return o.items.map(function(it){
-        return '<div class="dline"><span><span class="dq">'+it.qty+'×</span> '+esc(dishById[it.id].name)+'</span><span class="dp">'+eur(dishById[it.id].price*it.qty)+'</span></div>';
+        return '<div class="dline"><span><span class="dq">'+it.qty+'×</span> '+esc(dishById[it.id].name)+'</span><span class="dp">'+eur(orderItemPrice(it)*it.qty)+'</span></div>';
       }).join("")+'<div class="dline" style="color:var(--muted);font-size:12.5px"><span>'+o.id+' · '+clock(o.at)+' · '+(o.source==="camarero"?"camarero":"QR")+'</span>'
         +'<span><span class="pill '+(o.status==="entregado"?"grey":o.status==="listo"?"green":o.status==="preparando"?"amber":"red")+'">'+statusLabel(o.status)+'</span> '
         +'<span class="pill '+(o.paid?"green":"amber")+'">'+(o.paid?"Pagado":"Por pagar")+'</span></span></div>';
@@ -997,27 +1098,39 @@ document.addEventListener("click",function(ev){
   else if(a==="perm"){
     var person=S.staff[parseInt(el.getAttribute("data-idx"),10)];
     var perm=el.getAttribute("data-perm");
-    if(!person || person.locked) return;
+    if(!person || person.locked || !person.id) return;
+    var previousPermission=!!person.perms[perm];
     person.perms[perm]=!person.perms[perm];
     var permLabel=PERMS.filter(function(p){return p.id===perm;})[0].label;
     addLog("Permiso «"+permLabel+"» de <b>"+esc(person.name)+"</b>: "+(person.perms[perm]?"activado":"desactivado"), person.perms[perm]?"green":"red");
     render();
     toast(person.name+": «"+permLabel+"» "+(person.perms[perm]?"activado.":"desactivado. Mira su pantalla de Camarero." ));
+    saveDemoAction({
+      action:"set_staff_permission",staffId:person.id,permission:perm,allowed:person.perms[perm]
+    }).then(function(result){
+      if(!result){
+        person.perms[perm]=previousPermission;
+        render();
+      }
+    });
   }
   else if(a==="add-staff"){
     var sname=document.getElementById("newStaffName").value.trim();
     var srole=document.getElementById("newStaffRole").value;
     if(!sname){ toast("Escribe el nombre de la persona para añadirla al equipo."); return; }
     var scolors=["#0e86a8","#e8502f","#c2255c","#0e7c5b","#d99a16"];
-    S.staff.push({name:sname, role:srole, zone:"Por asignar",
+    var newStaff={name:sname, role:srole, zone:"Por asignar",
                   color:scolors[S.staff.length%scolors.length],
-                  perms:{pedidos:true, cobrar:false, carta:false}});
+                  perms:{pedidos:true, cobrar:false, carta:false}};
+    S.staff.push(newStaff);
     addLog("<b>"+esc(sname)+"</b> se une al equipo como "+esc(srole.toLowerCase()),"green");
     render();
     toast(sname+" ya forma parte del equipo de "+RESTAURANT.name+".");
     saveDemoAction({
       action:"add_staff",name:sname,role:srole,zone:"Por asignar",
       color:scolors[(S.staff.length-1)%scolors.length]
+    }).then(function(result){
+      if(result && result.staffId) newStaff.id=result.staffId;
     });
   }
 });

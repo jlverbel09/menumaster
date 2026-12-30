@@ -11,6 +11,11 @@ var clientPayChoice="ahora";
 var clientPayMethod="tarjeta";
 var clientSheetOpen=false;
 var clientOrder=null;
+var clientSyncTimer=null;
+var clientSyncing=false;
+var clientWriteInFlight=false;
+var clientLastLocalWriteAt=0;
+var clientLastSnapshot="";
 
 function clientEscape(value){
   return String(value).replace(/[&<>"']/g,function(char){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char];});
@@ -72,8 +77,14 @@ function renderClientSheet(){
 function renderClientOrder(){
   var status=document.getElementById("clientOrderStatus");
   if(!clientOrder){status.hidden=true;status.innerHTML="";return;}
+  var statusLabels={
+    nuevo:"recibido por cocina",
+    preparando:"en preparación",
+    listo:"listo para entregar",
+    entregado:"entregado"
+  };
   status.hidden=false;
-  status.innerHTML='<strong>Pedido '+clientEscape(clientOrder.id)+' enviado a cocina.</strong> Total: '+clientEur(clientOrder.total)+(clientOrder.payChoice==="ahora"?" · pago de demostración registrado":" · pagarás al final");
+  status.innerHTML='<strong>Pedido '+clientEscape(clientOrder.id)+': '+clientEscape(statusLabels[clientOrder.status]||"enviado a cocina")+'.</strong> Total: '+clientEur(clientOrder.total)+(clientOrder.paid?" · pago registrado":clientOrder.payChoice==="ahora"?" · pago de demostración registrado":" · pagarás al final");
 }
 
 function renderClient(){
@@ -91,6 +102,84 @@ function showClientToast(message){
   toast.classList.add("show");
   clearTimeout(clientToastTimer);
   clientToastTimer=setTimeout(function(){toast.classList.remove("show");},3200);
+}
+
+function clientHasActiveEditor(){
+  var active=document.activeElement;
+  return active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
+}
+
+function applyClientSnapshot(data,restaurantId){
+  var updated=data.restaurants && data.restaurants[restaurantId];
+  if(!updated) throw new Error("La respuesta del servidor no incluye este restaurante.");
+
+  var snapshot=JSON.stringify(updated);
+  if(snapshot===clientLastSnapshot || clientHasActiveEditor()) return;
+  clientLastSnapshot=snapshot;
+  if(clientSheetOpen){
+    var noteInput=document.getElementById("clientNote");
+    if(noteInput) clientNote=noteInput.value;
+  }
+
+  clientRestaurant=updated;
+  clientMenu=updated.menu.filter(function(dish){return dish.available;});
+  clientCategories=updated.categories;
+  clientTableId=updated.defaultTableId;
+  Object.keys(clientCart).forEach(function(id){
+    if(!clientMenu.some(function(dish){return dish.id===id;})) delete clientCart[id];
+  });
+  if(clientCategories.indexOf(clientCategory)===-1) clientCategory="Todo";
+
+  var activeOrders=updated.demo.orders.filter(function(order){
+    return order.table===clientTableId && (order.status!=="entregado" || !order.paid);
+  });
+  var latestOrder=activeOrders.length?activeOrders[activeOrders.length-1]:null;
+  clientOrder=latestOrder?{
+    id:latestOrder.id,total:latestOrder.total,payChoice:latestOrder.paymentTiming,
+    status:latestOrder.status,paid:latestOrder.paid
+  }:null;
+
+  document.title=clientRestaurant.name+" · Carta y pedidos";
+  document.getElementById("restaurantName").textContent=clientRestaurant.name;
+  document.getElementById("clientRestaurantLabel").textContent="Restaurante "+clientRestaurant.name;
+  document.getElementById("clientCuisine").textContent=clientRestaurant.cuisine;
+  document.getElementById("clientTagline").textContent=clientRestaurant.tagline;
+  document.getElementById("clientTableId").textContent=clientTableId;
+  document.getElementById("clientQrNote").textContent="Ya estás en la mesa "+clientTableId+". Elige tus platos y envía el pedido a cocina.";
+  document.getElementById("clientOpenHours").textContent=clientRestaurant.openingHours;
+  var hero=document.getElementById("clientHeroImage");
+  hero.hidden=!clientRestaurant.heroImage;
+  hero.src=clientRestaurant.heroImage||"";
+  hero.alt="Plato de "+clientRestaurant.cuisine+" servido en "+clientRestaurant.name;
+  hero.parentElement.style.background=clientRestaurant.heroColor;
+  ["clientHomeLink","clientBackLink"].forEach(function(linkId){
+    document.getElementById(linkId).href="../index.html?restaurantId="+encodeURIComponent(clientRestaurant.id)+"#demo";
+  });
+  renderClient();
+}
+
+function syncClientData(){
+  if(!clientRestaurant || clientSyncing || clientWriteInFlight || document.hidden
+    || Date.now()-clientLastLocalWriteAt<2000 || clientHasActiveEditor()) return;
+  clientSyncing=true;
+  fetch(clientRestaurantDataUrl,{cache:"no-store"}).then(function(response){
+    if(!response.ok) throw new Error("No se pudieron sincronizar los datos del restaurante.");
+    return response.json();
+  }).then(function(data){
+    applyClientSnapshot(data,clientRestaurant.id);
+  }).catch(function(error){
+    console.error("Error al sincronizar la carta y el pedido:",error);
+  }).finally(function(){
+    clientSyncing=false;
+  });
+}
+
+function startClientSync(){
+  if(clientSyncTimer!==null) return;
+  clientSyncTimer=window.setInterval(syncClientData,3000);
+  document.addEventListener("visibilitychange",function(){
+    if(!document.hidden) syncClientData();
+  });
 }
 
 document.addEventListener("input",function(event){
@@ -120,6 +209,8 @@ document.addEventListener("click",function(event){
     if(!clientCount())return;
     control.disabled=true;
     control.textContent="Enviando pedido...";
+    clientWriteInFlight=true;
+    clientLastLocalWriteAt=Date.now();
     fetch(clientOrdersUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
       restaurantId:clientRestaurant.id,
       tableNumber:clientTableId,
@@ -133,7 +224,11 @@ document.addEventListener("click",function(event){
         return data;
       });
     }).then(function(data){
-      clientOrder={id:data.order.id,total:data.order.total,payChoice:data.order.paymentTiming};
+      clientLastLocalWriteAt=Date.now();
+      clientOrder={
+        id:data.order.id,total:data.order.total,payChoice:data.order.paymentTiming,
+        status:data.order.status,paid:data.order.paymentStatus==="pagado"
+      };
       clientCart={};
       clientNote="";
       clientSheetOpen=false;
@@ -143,6 +238,8 @@ document.addEventListener("click",function(event){
       renderClient();
       showClientToast(error.message);
       console.error(error);
+    }).finally(function(){
+      clientWriteInFlight=false;
     });
     return;
   }
@@ -151,34 +248,14 @@ document.addEventListener("click",function(event){
 
 var clientRestaurantDataUrl=new URL("../../api/restaurants.php",document.currentScript.src).href;
 var clientOrdersUrl=new URL("../../api/orders.php",document.currentScript.src).href;
-fetch(clientRestaurantDataUrl).then(function(response){
+var requestedRestaurantId=(new URLSearchParams(window.location.search).get("restaurantId")||"").toLowerCase();
+fetch(clientRestaurantDataUrl,{cache:"no-store"}).then(function(response){
   if(!response.ok) throw new Error("No se pudieron cargar los datos de restaurantes desde el servidor.");
   return response.json();
 }).then(function(data){
-  var requestedId=new URLSearchParams(window.location.search).get("restaurantId");
-  var id=(requestedId||data.defaultRestaurantId).toLowerCase();
-  clientRestaurant=data.restaurants[id];
-  if(!clientRestaurant) throw new Error("No existe el restaurante "+id);
-  clientMenu=clientRestaurant.menu.filter(function(dish){return dish.available;});
-  clientCategories=clientRestaurant.categories;
-  clientTableId=clientRestaurant.defaultTableId;
-  document.title=clientRestaurant.name+" · Carta y pedidos";
-  document.getElementById("restaurantName").textContent=clientRestaurant.name;
-  document.getElementById("clientRestaurantLabel").textContent="Restaurante "+clientRestaurant.name;
-  document.getElementById("clientCuisine").textContent=clientRestaurant.cuisine;
-  document.getElementById("clientTagline").textContent=clientRestaurant.tagline;
-  document.getElementById("clientTableId").textContent=clientTableId;
-  document.getElementById("clientQrNote").textContent="Ya estás en la mesa "+clientTableId+". Elige tus platos y envía el pedido a cocina.";
-  document.getElementById("clientOpenHours").textContent=clientRestaurant.openingHours;
-  var hero=document.getElementById("clientHeroImage");
-  hero.hidden=!clientRestaurant.heroImage;
-  hero.src=clientRestaurant.heroImage||"";
-  hero.alt="Plato de "+clientRestaurant.cuisine+" servido en "+clientRestaurant.name;
-  hero.parentElement.style.background=clientRestaurant.heroColor;
-  ["clientHomeLink","clientBackLink"].forEach(function(linkId){
-    document.getElementById(linkId).href="../index.html?restaurantId="+encodeURIComponent(clientRestaurant.id)+"#demo";
-  });
-  renderClient();
+  var id=requestedRestaurantId||data.defaultRestaurantId;
+  applyClientSnapshot(data,id);
+  startClientSync();
 }).catch(function(error){
   var root=document.getElementById("clientMenu");
   root.innerHTML='<div class="empty"><b>No se pudo abrir este restaurante</b>'+clientEscape(error.message)+'</div>';
