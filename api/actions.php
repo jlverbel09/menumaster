@@ -15,6 +15,7 @@ try {
         || !in_array($action, [
             'request_bill', 'free_table', 'pay_table', 'set_price',
             'set_availability', 'set_image_url', 'set_staff_permission', 'add_menu_item', 'add_staff',
+            'set_location',
         ], true)) {
         apiResponse(['error' => 'La acción o el restaurante no son válidos.'], 400);
     }
@@ -32,8 +33,23 @@ try {
         apiResponse(['error' => 'No existe ese restaurante.'], 404);
     }
     $restaurantId = (int)$restaurantId;
+    if (!$customerTableAction) {
+        if (isWaiterStaffAuthenticated()) {
+            if (in_array($action, ['free_table', 'pay_table'], true)) {
+                requireRestaurantStaffAccess($pdo, $restaurantId, 'cobrar');
+            } elseif ($action === 'request_bill') {
+                requireRestaurantStaffAccess($pdo, $restaurantId, 'pedidos');
+            } else {
+                requireSharedStaffAuth(true);
+            }
+        } else {
+            requireSharedStaffAuth(true);
+        }
+    }
     $pdo->beginTransaction();
     $createdStaffKey = null;
+    $createdStaffAccessCode = null;
+    $updatedLocation = null;
 
     if (in_array($action, ['request_bill', 'free_table', 'pay_table'], true)) {
         $tableNumber = filter_var($input['tableNumber'] ?? null, FILTER_VALIDATE_INT);
@@ -220,6 +236,33 @@ try {
                 apiResponse(['error' => 'No existe ese plato en la carta.'], 404);
             }
         }
+    } elseif ($action === 'set_location') {
+        $latitude = $input['latitude'] ?? null;
+        $longitude = $input['longitude'] ?? null;
+        if (($latitude === null) !== ($longitude === null)) {
+            $pdo->rollBack();
+            apiResponse(['error' => 'Indica ambas coordenadas o deja los dos campos vacíos para quitar la ubicación.'], 400);
+        }
+        if ($latitude !== null) {
+            if (!is_numeric($latitude) || !is_numeric($longitude)) {
+                $pdo->rollBack();
+                apiResponse(['error' => 'La latitud y la longitud deben ser números válidos.'], 400);
+            }
+            $latitude = (float)$latitude;
+            $longitude = (float)$longitude;
+            if (!is_finite($latitude) || !is_finite($longitude)
+                || $latitude < -90 || $latitude > 90 || $longitude < -180 || $longitude > 180) {
+                $pdo->rollBack();
+                apiResponse(['error' => 'La latitud debe estar entre -90 y 90 y la longitud entre -180 y 180.'], 400);
+            }
+            $latitude = round($latitude, 7);
+            $longitude = round($longitude, 7);
+        }
+        $locationUpdate = $pdo->prepare(
+            'UPDATE restaurants SET latitude = ?, longitude = ? WHERE restaurant_id = ?'
+        );
+        $locationUpdate->execute([$latitude, $longitude, $restaurantId]);
+        $updatedLocation = ['latitude' => $latitude, 'longitude' => $longitude];
     } elseif ($action === 'set_staff_permission') {
         $staffKey = trim((string)($input['staffId'] ?? ''));
         $permissionCode = $input['permission'] ?? '';
@@ -303,14 +346,21 @@ try {
         }
         $staffKey = 'staff-' . bin2hex(random_bytes(6));
         $createdStaffKey = $staffKey;
+        $accessCode = isWaiterRoleName($role) ? generateStaffAccessCode($pdo, $restaurantId) : null;
         $color = preg_match('/^#[0-9a-fA-F]{6}$/', (string)($input['color'] ?? ''))
             ? $input['color']
             : '#0e86a8';
         $insert = $pdo->prepare(
-            'INSERT INTO restaurant_staff (restaurant_id, staff_key, name, role_name, zone, color)
-             VALUES (?, ?, ?, ?, ?, ?)'
+            'INSERT INTO restaurant_staff
+             (restaurant_id, staff_key, name, role_name, zone, color,
+              access_code_hash, access_code_encrypted, access_code_digest)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
-        $insert->execute([$restaurantId, $staffKey, $name, $role, $zone, $color]);
+        $insert->execute([
+            $restaurantId, $staffKey, $name, $role, $zone, $color,
+            $accessCode['hash'] ?? null, $accessCode['encrypted'] ?? null, $accessCode['digest'] ?? null,
+        ]);
+        $createdStaffAccessCode = $accessCode['code'] ?? null;
         $staffId = (int)$pdo->lastInsertId();
         $permission = $pdo->prepare(
             'INSERT INTO staff_permissions (staff_id, permission_code, is_allowed) VALUES (?, ?, ?)'
@@ -324,6 +374,12 @@ try {
     $result = ['success' => true];
     if ($createdStaffKey !== null) {
         $result['staffId'] = $createdStaffKey;
+    }
+    if ($createdStaffAccessCode !== null) {
+        $result['accessCode'] = $createdStaffAccessCode;
+    }
+    if ($updatedLocation !== null) {
+        $result += $updatedLocation;
     }
     apiResponse($result);
 } catch (Throwable $error) {

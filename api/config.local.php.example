@@ -4,5 +4,6 @@ declare(strict_types=1);
 return [
     'staff_key_hash' => 'Generate this with php api/setup-staff-key.php',
     'staff_key_visible' => 'Shown only to localhost on the staff login screen',
+    'staff_code_encryption_key' => 'Generate this with php api/setup-staff-code-key.php',
     'public_base_url' => '',
 ];

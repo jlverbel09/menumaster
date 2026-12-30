@@ -8,7 +8,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $response = [
         'authenticated' => $authenticated,
         'csrfToken' => $authenticated ? ($_SESSION['staff_csrf'] ?? null) : null,
+        'accessType' => $authenticated ? staffAccessType() : 'none',
     ];
+    if ($authenticated && staffAccessType() === 'waiter') {
+        $response['restaurantId'] = (string)$_SESSION['staff_slug'];
+        $response['staffName'] = (string)$_SESSION['staff_name'];
+    }
     if (!$authenticated && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)) {
         $visibleKey = localApiConfig()['staff_key_visible'] ?? null;
         if (is_string($visibleKey) && $visibleKey !== '') {
@@ -26,13 +31,19 @@ $input = apiInput();
 $action = $input['action'] ?? '';
 startStaffSession();
 
-if ($action === 'login') {
-    $keyHash = staffKeyHash();
-    if ($keyHash === null) {
+if ($action === 'login' || $action === 'login_waiter') {
+    $waiterLogin = $action === 'login_waiter';
+    $keyHash = $waiterLogin ? null : staffKeyHash();
+    if (!$waiterLogin && $keyHash === null) {
         apiResponse(['error' => 'Falta configurar la clave compartida del personal en el servidor.'], 503);
     }
 
-    $key = $input['key'] ?? null;
+    $key = $waiterLogin ? ($input['code'] ?? null) : ($input['key'] ?? null);
+    $restaurantSlug = strtolower(trim((string)($input['restaurantId'] ?? '')));
+    if ($waiterLogin && !preg_match('/^[a-z0-9-]{1,80}$/', $restaurantSlug)) {
+        apiResponse(['error' => 'Selecciona un restaurante válido para acceder.'], 400);
+    }
+
     try {
         $pdo = databaseConnection();
         $ipHash = hash('sha256', (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
@@ -57,7 +68,30 @@ if ($action === 'login') {
             apiResponse(['error' => 'Demasiados intentos. Espera 15 minutos antes de volver a probar.'], 429);
         }
 
-        if (!is_string($key) || !preg_match('/^[0-9]{6}$/', $key) || !password_verify($key, $keyHash)) {
+        $employee = null;
+        $validCredentials = false;
+        if (is_string($key) && preg_match('/^[0-9]{6}$/', $key)) {
+            if ($waiterLogin) {
+                $employeeQuery = $pdo->prepare(
+                    'SELECT rs.staff_id, rs.staff_key, rs.restaurant_id, rs.name, rs.role_name,
+                            rs.access_code_hash, r.slug
+                     FROM restaurant_staff rs
+                     INNER JOIN restaurants r ON r.restaurant_id = rs.restaurant_id
+                     WHERE r.slug = ? AND rs.is_active = 1 AND rs.access_code_digest = ?
+                     LIMIT 1'
+                );
+                $employeeQuery->execute([$restaurantSlug, staffAccessCodeDigest($key)]);
+                $employee = $employeeQuery->fetch();
+                $validCredentials = $employee
+                    && isWaiterRoleName((string)$employee['role_name'])
+                    && is_string($employee['access_code_hash'])
+                    && password_verify($key, $employee['access_code_hash']);
+            } else {
+                $validCredentials = password_verify($key, (string)$keyHash);
+            }
+        }
+
+        if (!$validCredentials) {
             $windowExpired = (bool)$attempt['window_expired'];
             $failedAttempts = $windowExpired ? 1 : (int)$attempt['failed_attempts'] + 1;
             $failureUpdate = $pdo->prepare(
@@ -89,7 +123,35 @@ if ($action === 'login') {
     session_regenerate_id(true);
     $_SESSION['staff_expires_at'] = time() + 28800;
     $_SESSION['staff_csrf'] = bin2hex(random_bytes(32));
-    apiResponse(['authenticated' => true, 'csrfToken' => $_SESSION['staff_csrf']]);
+    if ($waiterLogin) {
+        $_SESSION['staff_access_type'] = 'waiter';
+        $_SESSION['staff_id'] = (int)$employee['staff_id'];
+        $_SESSION['staff_key'] = (string)$employee['staff_key'];
+        $_SESSION['staff_restaurant_id'] = (int)$employee['restaurant_id'];
+        $_SESSION['staff_slug'] = (string)$employee['slug'];
+        $_SESSION['staff_name'] = (string)$employee['name'];
+        apiResponse([
+            'authenticated' => true,
+            'accessType' => 'waiter',
+            'csrfToken' => $_SESSION['staff_csrf'],
+            'restaurantId' => $_SESSION['staff_slug'],
+            'staffName' => $_SESSION['staff_name'],
+        ]);
+    }
+
+    $_SESSION['staff_access_type'] = 'shared';
+    unset(
+        $_SESSION['staff_id'],
+        $_SESSION['staff_key'],
+        $_SESSION['staff_restaurant_id'],
+        $_SESSION['staff_slug'],
+        $_SESSION['staff_name']
+    );
+    apiResponse([
+        'authenticated' => true,
+        'accessType' => 'shared',
+        'csrfToken' => $_SESSION['staff_csrf'],
+    ]);
 }
 
 if ($action === 'logout') {

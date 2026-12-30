@@ -467,6 +467,8 @@
     "nazca": {
       "id": "nazca",
       "name": "NAZCA",
+      "latitude": 40.428977,
+      "longitude": -3.645443,
       "cuisine": "Cocina peruana y cevichería",
       "tagline": "Costa, fuego y cocina peruana.",
       "openingHours": "Abierto hasta las 23:00",

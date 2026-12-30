@@ -31,6 +31,9 @@ try {
         apiResponse(['error' => 'No existe ese restaurante.'], 404);
     }
     $restaurantId = (int)$restaurantId;
+    if ($action === 'open') {
+        requireRestaurantStaffAccess($pdo, $restaurantId, 'pedidos');
+    }
 
     $tableQuery = $pdo->prepare(
         'SELECT table_id FROM restaurant_tables

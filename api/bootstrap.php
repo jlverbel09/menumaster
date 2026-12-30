@@ -85,7 +85,15 @@ function isStaffAuthenticated(): bool
 {
     startStaffSession();
     if (!isset($_SESSION['staff_expires_at']) || (int)$_SESSION['staff_expires_at'] < time()) {
-        unset($_SESSION['staff_expires_at'], $_SESSION['staff_csrf']);
+        unset(
+            $_SESSION['staff_expires_at'],
+            $_SESSION['staff_csrf'],
+            $_SESSION['staff_access_type'],
+            $_SESSION['staff_id'],
+            $_SESSION['staff_key'],
+            $_SESSION['staff_restaurant_id'],
+            $_SESSION['staff_name']
+        );
         return false;
     }
 
@@ -105,6 +113,52 @@ function requireStaffAuth(bool $requireCsrf = false): void
     $sessionToken = (string)($_SESSION['staff_csrf'] ?? '');
     if ($providedToken === '' || $sessionToken === '' || !hash_equals($sessionToken, $providedToken)) {
         apiResponse(['error' => 'La sesión del personal ha caducado o no es válida. Inicia sesión de nuevo.'], 403);
+    }
+}
+
+function staffAccessType(): string
+{
+    return isStaffAuthenticated() ? (string)($_SESSION['staff_access_type'] ?? 'shared') : 'none';
+}
+
+function isSharedStaffAuthenticated(): bool
+{
+    return isStaffAuthenticated() && staffAccessType() === 'shared';
+}
+
+function isWaiterStaffAuthenticated(?int $restaurantId = null): bool
+{
+    if (!isStaffAuthenticated() || staffAccessType() !== 'waiter') {
+        return false;
+    }
+
+    return $restaurantId === null || (int)($_SESSION['staff_restaurant_id'] ?? 0) === $restaurantId;
+}
+
+function requireSharedStaffAuth(bool $requireCsrf = false): void
+{
+    requireStaffAuth($requireCsrf);
+    if (!isSharedStaffAuthenticated()) {
+        apiResponse(['error' => 'Esta operación requiere acceso de administrador.'], 403);
+    }
+}
+
+function requireRestaurantStaffAccess(PDO $pdo, int $restaurantId, string $permissionCode): void
+{
+    requireStaffAuth(true);
+    if (isSharedStaffAuthenticated()) {
+        return;
+    }
+    if (!isWaiterStaffAuthenticated($restaurantId)) {
+        apiResponse(['error' => 'La sesión no tiene acceso a este restaurante.'], 403);
+    }
+
+    $permissionQuery = $pdo->prepare(
+        'SELECT is_allowed FROM staff_permissions WHERE staff_id = ? AND permission_code = ?'
+    );
+    $permissionQuery->execute([(int)$_SESSION['staff_id'], $permissionCode]);
+    if (!(bool)$permissionQuery->fetchColumn()) {
+        apiResponse(['error' => 'No tienes permiso para realizar esta operación.'], 403);
     }
 }
 
@@ -195,3 +249,5 @@ function apiFailure(Throwable $error): never
     error_log((string)$error);
     apiResponse(['error' => 'No se pudo completar la solicitud. Revisa la conexión con la base de datos.'], 500);
 }
+
+require_once __DIR__ . '/staff-codes.php';

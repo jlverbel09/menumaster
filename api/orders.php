@@ -58,8 +58,6 @@ try {
     }
 
     $pdo = databaseConnection();
-    $pdo->beginTransaction();
-
     $restaurantQuery = $pdo->prepare('SELECT restaurant_id FROM restaurants WHERE slug = ?');
     $restaurantQuery->execute([$restaurantSlug]);
     $restaurantId = $restaurantQuery->fetchColumn();
@@ -68,6 +66,10 @@ try {
         apiResponse(['error' => 'No existe ese restaurante.'], 404);
     }
     $restaurantId = (int)$restaurantId;
+    if ($source === 'camarero') {
+        requireRestaurantStaffAccess($pdo, $restaurantId, 'pedidos');
+    }
+    $pdo->beginTransaction();
 
     $tableQuery = $pdo->prepare(
         'SELECT table_id, status FROM restaurant_tables

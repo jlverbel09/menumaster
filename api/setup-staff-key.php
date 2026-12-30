@@ -26,6 +26,7 @@ $staffKey = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
 $config = [
     'staff_key_hash' => password_hash($staffKey, PASSWORD_DEFAULT),
     'staff_key_visible' => $staffKey,
+    'staff_code_encryption_key' => base64_encode(random_bytes(32)),
     'public_base_url' => $publicBaseUrl,
 ];
 $content = "<?php\ndeclare(strict_types=1);\n\nreturn " . var_export($config, true) . ";\n";

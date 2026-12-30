@@ -16,9 +16,11 @@ var tableSessionApiUrl = new URL("../../api/table-session.php", document.current
 var restaurantAssetsUrl = new URL("../", document.currentScript.src).href;
 var publicBaseUrl = "";
 var staffAuthenticated = false;
+var staffAccessType = "none";
 var staffCsrfToken = "";
 var staffLoginError = "";
 var staffLoginVisibleKey = "";
+var dedicatedWaiterPanel = false;
 var restaurantSyncTimer = null;
 var restaurantSyncing = false;
 var lastLocalWriteAt = 0;
@@ -27,6 +29,8 @@ var lastRestaurantSnapshot = "";
 var orderAlertStates = null;
 var alertAudioContext = null;
 var soundAlertsEnabled = false;
+var restaurantLeafletMap = null;
+var restaurantLeafletMarkers = [];
 
 function saveOrderToServer(order, localOrder){
   lastLocalWriteAt=Date.now();
@@ -201,6 +205,62 @@ function soundAlertButtonHtml(role){
     +icon("bell",15)+(soundAlertsEnabled?"Sonido activado":label)+'</button>';
 }
 
+function renderRestaurantMap(){
+  if(document.body.classList.contains("panel-only")) return;
+  var mapElement=document.getElementById("restaurantMap");
+  var emptyElement=document.getElementById("restaurantMapEmpty");
+  var listElement=document.getElementById("restaurantMapList");
+  if(!mapElement || !emptyElement || !listElement) return;
+
+  var locations=Object.keys(RESTAURANTS).map(function(slug){
+    var restaurant=RESTAURANTS[slug];
+    if(restaurant.latitude===null || restaurant.latitude===undefined
+      || restaurant.longitude===null || restaurant.longitude===undefined) return null;
+    var latitude=Number(restaurant.latitude);
+    var longitude=Number(restaurant.longitude);
+    if(!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+    return {restaurant:restaurant,latitude:latitude,longitude:longitude};
+  }).filter(Boolean);
+  listElement.innerHTML=locations.length?locations.map(function(location){
+    return '<article class="map-location"><span class="map-pin">'+icon("mapPin")+'</span>'
+      +'<div><b>'+esc(location.restaurant.name)+'</b><span>'+esc(location.restaurant.cuisine)+'</span></div>'
+      +'<a href="https://www.openstreetmap.org/?mlat='+location.latitude+'&mlon='+location.longitude+'#map=15/'+location.latitude+'/'+location.longitude+'" target="_blank" rel="noopener noreferrer" aria-label="Ver '+esc(location.restaurant.name)+' en OpenStreetMap">Ver mapa</a></article>';
+  }).join(""):'<p class="map-list-empty">Aún no hay ubicaciones confirmadas.</p>';
+  mapElement.hidden=locations.length===0;
+  emptyElement.hidden=locations.length>0;
+  if(!locations.length){
+    restaurantLeafletMarkers.forEach(function(marker){marker.remove();});
+    restaurantLeafletMarkers=[];
+    return;
+  }
+  if(!window.L){
+    mapElement.innerHTML='<p class="map-load-error">No se pudo cargar el mapa. Revisa tu conexión e inténtalo de nuevo.</p>';
+    return;
+  }
+  if(!restaurantLeafletMap){
+    restaurantLeafletMap=window.L.map(mapElement,{scrollWheelZoom:false}).setView(
+      [locations[0].latitude,locations[0].longitude],locations.length===1?13:5
+    );
+    window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+      maxZoom:19,
+      attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>'
+    }).addTo(restaurantLeafletMap);
+  }
+  restaurantLeafletMarkers.forEach(function(marker){marker.remove();});
+  restaurantLeafletMarkers=locations.map(function(location){
+    return window.L.marker([location.latitude,location.longitude]).addTo(restaurantLeafletMap)
+      .bindPopup('<b>'+esc(location.restaurant.name)+'</b><br>'+esc(location.restaurant.cuisine));
+  });
+  if(locations.length===1){
+    restaurantLeafletMap.setView([locations[0].latitude,locations[0].longitude],13);
+  }else{
+    restaurantLeafletMap.fitBounds(locations.map(function(location){
+      return [location.latitude,location.longitude];
+    }),{padding:[24,24]});
+  }
+  window.setTimeout(function(){restaurantLeafletMap.invalidateSize();},50);
+}
+
 function applyRestaurantSnapshot(data){
   var updated=data.restaurants && data.restaurants[RESTAURANT.id];
   if(!updated) throw new Error("La respuesta del servidor no incluye este restaurante.");
@@ -256,6 +316,7 @@ function applyRestaurantSnapshot(data){
   S.catSales=JSON.parse(JSON.stringify(updated.demo.categorySales));
   S.methodSales=JSON.parse(JSON.stringify(updated.demo.methodSales));
   S.staff=JSON.parse(JSON.stringify(updated.staff));
+  renderRestaurantMap();
   render();
   if(soundEvent) announceOrderSound(soundEvent);
 }
@@ -302,6 +363,10 @@ function loadRestaurantData(){
     var requestedId=new URLSearchParams(window.location.search).get("restaurantId");
     var id=(requestedId||data.defaultRestaurantId).toLowerCase();
     RESTAURANT=RESTAURANTS[id];
+    if(!RESTAURANT && Object.keys(RESTAURANTS).length===1){
+      id=Object.keys(RESTAURANTS)[0];
+      RESTAURANT=RESTAURANTS[id];
+    }
     if(!RESTAURANT) throw new Error("No existe el restaurante "+id);
     MENU=JSON.parse(JSON.stringify(RESTAURANT.menu));
     BASE_MENU=JSON.parse(JSON.stringify(RESTAURANT.menu));
@@ -326,6 +391,9 @@ function loadRestaurantData(){
     if(demoCopy) demoCopy.textContent=RESTAURANT.name+" es el restaurante de ejemplo dentro de MenuMasterSoft, con su carta de "+RESTAURANT.cuisine.toLowerCase()+". Cambia de pantalla y completa un servicio entero: pedir, preparar, entregar, cobrar y liberar la mesa.";
     var select=document.getElementById("restaurantSelect");
     if(select){
+      select.innerHTML=Object.keys(RESTAURANTS).map(function(slug){
+        return '<option value="'+esc(slug)+'">'+esc(RESTAURANTS[slug].name)+'</option>';
+      }).join("");
       select.value=RESTAURANT.id;
       select.addEventListener("change",function(){
         var url=new URL(window.location.href);
@@ -344,6 +412,8 @@ function loadRestaurantData(){
       S.role=panel;
       document.body.classList.add("panel-only");
     }
+    dedicatedWaiterPanel=panel==="camarero";
+    renderRestaurantMap();
     render();
     lastRestaurantSnapshot=JSON.stringify(RESTAURANT);
     startRestaurantSync();
@@ -362,6 +432,7 @@ var ICONS = {
   flame:'<path d="M12 22c4.4 0 7-2.8 7-6.5 0-3-2-5.4-3.5-7C14 6.8 13 5 13 2c-3 2-5 4.6-5 7-1-.7-1.7-1.6-2-3-1.2 1.5-2 3.4-2 5.5C4 18.6 7.6 22 12 22z"/>',
   bell:'<path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/>',
   grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  mapPin:'<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="2.5"/>',
   check:'<path d="M20 6 9 17l-5-5"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   receipt:'<path d="M5 3h14v18l-2.3-1.6L14.4 21l-2.4-1.6L9.6 21l-2.3-1.6L5 21z"/><path d="M9 8h6M9 12h6"/>',
@@ -403,7 +474,10 @@ function isScreenFullscreen(){
 function screenFullscreenButtonHtml(){
   var active=isScreenFullscreen();
   var label=active?"Salir de pantalla completa":"Ampliar a pantalla completa";
-  return '<button type="button" class="screen-fullscreen-button" data-action="toggle-screen-fullscreen" aria-label="'+label+'" aria-pressed="'+active+'" title="'+label+'">'+icon(active?"compress":"expand",20)+'</button>';
+  var logout=staffAuthenticated&&document.body.classList.contains("panel-only")
+    ?'<button type="button" class="screen-logout-button" data-action="staff-logout">Cerrar sesión</button>'
+    :"";
+  return logout+'<button type="button" class="screen-fullscreen-button" data-action="toggle-screen-fullscreen" aria-label="'+label+'" aria-pressed="'+active+'" title="'+label+'">'+icon(active?"compress":"expand",20)+'</button>';
 }
 function updateScreenFullscreenButton(){
   var button=document.querySelector(".screen-fullscreen-button");
@@ -570,11 +644,16 @@ function clearTableSessionToken(tableNumber,message){
   render();
 }
 function staffLoginHtml(){
-  var keyPlaceholder=staffLoginVisibleKey||"Clave de acceso del personal";
-  return '<section class="staff-login"><h3>Acceso de personal</h3>'
-    +'<p>Introduce la clave compartida del camarero y administrador para abrir esta pantalla.</p>'
-    +'<form id="staffLoginForm"><label for="staffAccessKey">Clave del personal</label>'
-    +'<input class="inp" id="staffAccessKey" name="key" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" value="'+esc(staffLoginVisibleKey)+'" placeholder="'+esc(keyPlaceholder)+'" required>'
+  var title=dedicatedWaiterPanel?"Acceso de camarero":"Acceso de personal";
+  var description=dedicatedWaiterPanel
+    ?"Introduce tu código individual de seis cifras para abrir la pantalla de camarero."
+    :"Introduce la clave compartida del personal para abrir esta pantalla.";
+  var label=dedicatedWaiterPanel?"Código individual":"Clave del personal";
+  var placeholder=dedicatedWaiterPanel?"Código personal de seis cifras":(staffLoginVisibleKey||"Clave de acceso del personal");
+  return '<section class="staff-login"><h3>'+title+'</h3>'
+    +'<p>'+description+'</p>'
+    +'<form id="staffLoginForm"><label for="staffAccessKey">'+label+'</label>'
+    +'<input class="inp" id="staffAccessKey" name="'+(dedicatedWaiterPanel?"code":"key")+'" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" value="'+(dedicatedWaiterPanel?"":esc(staffLoginVisibleKey))+'" placeholder="'+esc(placeholder)+'" required>'
     +'<button class="btn btn-palm" type="submit">Iniciar sesión</button>'
     +(staffLoginError?'<p class="staff-login-error" role="alert">'+esc(staffLoginError)+'</p>':"")
     +'</form></section>';
@@ -584,10 +663,22 @@ function checkStaffAuth(){
     if(!response.ok) throw new Error("No se pudo comprobar la sesión del personal.");
     return response.json();
   }).then(function(data){
-    staffAuthenticated=!!data.authenticated;
+    staffAccessType=data.accessType||"none";
+    if(data.authenticated && staffAccessType==="waiter"){
+      dedicatedWaiterPanel=true;
+      if(data.restaurantId===RESTAURANT.id){
+        S.role="camarero";
+        document.body.classList.add("panel-only");
+        staffAuthenticated=true;
+      }else{
+        staffAuthenticated=false;
+      }
+    }else{
+      staffAuthenticated=!!data.authenticated && (!dedicatedWaiterPanel || staffAccessType==="waiter");
+    }
     staffCsrfToken=data.csrfToken||"";
     staffLoginVisibleKey=data.staffKeyVisible||"";
-    if(staffAuthenticated || S.role==="cliente" || staffLoginVisibleKey) render();
+    if(staffAuthenticated || S.role==="cliente" || staffLoginVisibleKey || dedicatedWaiterPanel) render();
     if(staffAuthenticated) syncRestaurantData();
   }).catch(function(error){
     console.error("Error al comprobar el acceso del personal:",error);
@@ -961,7 +1052,8 @@ var ADMIN_TABS=[
   {id:"salon",  label:"Salón y mesas",    icon:"grid"},
   {id:"carta",  label:"Carta y precios",  icon:"menu"},
   {id:"ventas", label:"Ventas del día",   icon:"chart"},
-  {id:"equipo", label:"Equipo y permisos",icon:"users"}
+  {id:"equipo", label:"Equipo y permisos",icon:"users"},
+  {id:"ubicacion",label:"Ubicación",      icon:"mapPin"}
 ];
 function viewAdmin(){
   var tables=Object.keys(S.tables).map(function(k){return S.tables[k];});
@@ -982,6 +1074,7 @@ function viewAdmin(){
   if(S.adminTab==="carta")  html+=adminCarta();
   if(S.adminTab==="ventas") html+=adminVentas();
   if(S.adminTab==="equipo") html+=adminEquipo();
+  if(S.adminTab==="ubicacion") html+=adminUbicacion();
   return html;
 }
 function adminSalon(tables){
@@ -1093,12 +1186,14 @@ var PERMS=[
 ];
 function adminEquipo(){
   var html='<div class="apad"><section class="panel"><h4>Equipo y permisos</h4>'
-    +'<p class="phint">Decide qué puede hacer cada persona en su app y comprueba sus permisos en la pantalla de camarero.</p>'
+    +'<p class="phint">Cada camarero tiene un código individual de seis cifras para abrir su pantalla. Los códigos aparecen junto al nombre y solo son visibles desde esta administración.</p>'
     +'<div class="staff-grid">'
     + S.staff.map(function(p,idx){
         var initials=p.name.slice(0,1);
         return '<article class="staff-card"><div class="staff-head"><span class="avatar" style="background:'+p.color+'">'+initials+'</span>'
-          +'<div><b>'+esc(p.name)+'</b><span>'+esc(p.role)+' · '+esc(p.zone)+'</span></div></div>'
+          +'<div><b>'+esc(p.name)+'</b><span>'+esc(p.role)+' · '+esc(p.zone)+'</span>'
+          +(p.accessCode?'<span class="staff-access-code">Código personal <code>'+esc(p.accessCode)+'</code></span>':"")
+          +'</div></div>'
           + PERMS.map(function(perm){
               var on=!!p.perms[perm.id];
               return '<div class="perm-row"><span>'+perm.label+'</span>'
@@ -1108,13 +1203,27 @@ function adminEquipo(){
           +'</article>';
       }).join("")
     +'</div></section>'
-    +'<section class="panel"><h4>Añadir al equipo</h4><p class="phint">La persona nueva entra con permiso para tomar pedidos; ajústale el resto arriba.</p>'
+    +'<section class="panel"><h4>Añadir al equipo</h4><p class="phint">Los camareros y encargados reciben un código individual de seis cifras al guardarlos.</p>'
     +'<div class="add-staff">'
     +'<div><label for="newStaffName" style="font-size:12.5px;font-weight:800;color:var(--muted);display:block;margin-bottom:6px">Nombre</label><input class="inp" id="newStaffName" type="text" maxlength="30" placeholder="Ej.: Valentina"></div>'
     +'<div><label for="newStaffRole" style="font-size:12.5px;font-weight:800;color:var(--muted);display:block;margin-bottom:6px">Puesto</label><select class="inp" id="newStaffRole"><option>Camarera</option><option>Camarero</option><option>Encargada</option><option>Cocina</option></select></div>'
     +'<button type="button" class="btn btn-coral" data-action="add-staff">'+icon("plus")+'Añadir</button>'
     +'</div></section></div>';
   return html;
+}
+function adminUbicacion(){
+  var latitude=RESTAURANT.latitude===null||RESTAURANT.latitude===undefined?"":String(RESTAURANT.latitude);
+  var longitude=RESTAURANT.longitude===null||RESTAURANT.longitude===undefined?"":String(RESTAURANT.longitude);
+  return '<div class="apad"><section class="panel"><h4>Ubicación del restaurante</h4>'
+    +'<p class="phint">Guarda coordenadas confirmadas para mostrar este local en el mapa público. Se usa OpenStreetMap.</p>'
+    +'<div class="add-form location-form">'
+    +'<div><label for="restaurantLatitude">Latitud</label><input class="inp" id="restaurantLatitude" type="number" min="-90" max="90" step="any" value="'+esc(latitude)+'" placeholder="40.428977"></div>'
+    +'<div><label for="restaurantLongitude">Longitud</label><input class="inp" id="restaurantLongitude" type="number" min="-180" max="180" step="any" value="'+esc(longitude)+'" placeholder="-3.645443"></div>'
+    +'<button type="button" class="btn btn-palm" data-action="save-location">Guardar ubicación</button>'
+    +(latitude!==""&&longitude!==""?'<button type="button" class="btn btn-line" data-action="clear-location">Quitar del mapa</button>':"")
+    +'</div>'
+    +(latitude!==""&&longitude!==""?'<p class="location-state">Este restaurante está visible en el mapa.</p>':'<p class="location-state">Este restaurante no aparece en el mapa hasta guardar su ubicación.</p>')
+    +'</section></div>';
 }
 
 /* ============ render general ============ */
@@ -1190,7 +1299,9 @@ document.addEventListener("submit",function(ev){
     fetch(staffAuthApiUrl,{
       method:"POST",
       headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({action:"login",key:document.getElementById("staffAccessKey").value})
+      body:JSON.stringify(dedicatedWaiterPanel
+        ?{action:"login_waiter",restaurantId:RESTAURANT.id,code:document.getElementById("staffAccessKey").value}
+        :{action:"login",key:document.getElementById("staffAccessKey").value})
     }).then(function(response){
       return response.json().then(function(data){
         if(!response.ok) throw new Error(data.error||"No se pudo iniciar sesión.");
@@ -1198,7 +1309,13 @@ document.addEventListener("submit",function(ev){
       });
     }).then(function(data){
       staffAuthenticated=true;
+      staffAccessType=data.accessType||"shared";
       staffCsrfToken=data.csrfToken;
+      if(staffAccessType==="waiter"){
+        dedicatedWaiterPanel=true;
+        S.role="camarero";
+        document.body.classList.add("panel-only");
+      }
       staffLoginVisibleKey="";
       document.activeElement.blur();
       render();
@@ -1236,6 +1353,7 @@ document.addEventListener("click",function(ev){
       });
     }).then(function(){
       staffAuthenticated=false;
+      staffAccessType="none";
       staffCsrfToken="";
       staffLoginVisibleKey="";
       render();
@@ -1389,6 +1507,37 @@ document.addEventListener("click",function(ev){
   }
   /* administrador */
   else if(a==="admin-tab"){ S.adminTab=el.getAttribute("data-tab"); render(); }
+  else if(a==="save-location"){
+    var latitudeValue=document.getElementById("restaurantLatitude").value.trim();
+    var longitudeValue=document.getElementById("restaurantLongitude").value.trim();
+    var latitude=Number(latitudeValue);
+    var longitude=Number(longitudeValue);
+    if(!latitudeValue||!longitudeValue||!Number.isFinite(latitude)||!Number.isFinite(longitude)
+      ||latitude < -90||latitude > 90||longitude < -180||longitude > 180){
+      toast("Indica una latitud entre -90 y 90 y una longitud entre -180 y 180.");
+      return;
+    }
+    saveDemoAction({action:"set_location",latitude:latitude,longitude:longitude}).then(function(result){
+      if(!result)return;
+      RESTAURANT.latitude=result.latitude;
+      RESTAURANT.longitude=result.longitude;
+      RESTAURANTS[RESTAURANT.id]=RESTAURANT;
+      renderRestaurantMap();
+      render();
+      toast("Ubicación de "+RESTAURANT.name+" guardada.");
+    });
+  }
+  else if(a==="clear-location"){
+    saveDemoAction({action:"set_location",latitude:null,longitude:null}).then(function(result){
+      if(!result)return;
+      RESTAURANT.latitude=null;
+      RESTAURANT.longitude=null;
+      RESTAURANTS[RESTAURANT.id]=RESTAURANT;
+      renderRestaurantMap();
+      render();
+      toast(RESTAURANT.name+" ya no aparece en el mapa.");
+    });
+  }
   else if(a==="select-table"){ S.selectedTable=parseInt(el.getAttribute("data-n"),10); render(); }
   else if(a==="charge"){
     var n=parseInt(el.getAttribute("data-n"),10);
@@ -1500,7 +1649,11 @@ document.addEventListener("click",function(ev){
       action:"add_staff",name:sname,role:srole,zone:"Por asignar",
       color:scolors[(S.staff.length-1)%scolors.length]
     }).then(function(result){
-      if(result && result.staffId) newStaff.id=result.staffId;
+      if(result && result.staffId){
+        newStaff.id=result.staffId;
+        newStaff.accessCode=result.accessCode||"";
+        render();
+      }
     });
   }
 });

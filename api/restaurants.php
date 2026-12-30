@@ -9,12 +9,22 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 
 try {
     $pdo = databaseConnection();
+    $staffAuthenticated = isStaffAuthenticated();
+    $sharedStaffSession = $staffAuthenticated && isSharedStaffAuthenticated();
+    $waiterStaffSession = $staffAuthenticated && isWaiterStaffAuthenticated();
     $restaurantRows = $pdo->query(
         'SELECT restaurant_id, slug, name, cuisine, tagline, opening_hours, currency,
-                hero_image, hero_color, default_table_number
+                hero_image, hero_color, latitude, longitude, default_table_number
          FROM restaurants
          ORDER BY CASE WHEN slug = "kosta" THEN 0 ELSE 1 END, name'
     )->fetchAll();
+    if ($waiterStaffSession) {
+        $staffRestaurantId = (int)$_SESSION['staff_restaurant_id'];
+        $restaurantRows = array_values(array_filter(
+            $restaurantRows,
+            static fn(array $restaurant): bool => (int)$restaurant['restaurant_id'] === $staffRestaurantId
+        ));
+    }
 
     $restaurants = [];
     foreach ($restaurantRows as $restaurant) {
@@ -59,8 +69,12 @@ try {
         $tableQuery->execute([$restaurantId]);
         $tableRows = $tableQuery->fetchAll();
 
+        $staffColumns = 'staff_id, staff_key AS id, name, role_name AS role, zone, color, is_locked AS locked';
+        if ($sharedStaffSession) {
+            $staffColumns .= ', access_code_encrypted';
+        }
         $staffQuery = $pdo->prepare(
-            'SELECT staff_id, staff_key AS id, name, role_name AS role, zone, color, is_locked AS locked
+            'SELECT ' . $staffColumns . '
              FROM restaurant_staff WHERE restaurant_id = ? AND is_active = 1 ORDER BY staff_id'
         );
         $staffQuery->execute([$restaurantId]);
@@ -70,12 +84,15 @@ try {
         );
         $staff = [];
         foreach ($staffRows as $person) {
+            if ($waiterStaffSession && (int)$person['staff_id'] !== (int)$_SESSION['staff_id']) {
+                continue;
+            }
             $permissionQuery->execute([(int)$person['staff_id']]);
             $permissions = ['pedidos' => false, 'cobrar' => false, 'carta' => false];
             foreach ($permissionQuery->fetchAll() as $permission) {
                 $permissions[$permission['permission_code']] = (bool)$permission['is_allowed'];
             }
-            $staff[] = [
+            $staffPerson = [
                 'id' => $person['id'],
                 'name' => $person['name'],
                 'role' => $person['role'],
@@ -84,6 +101,10 @@ try {
                 'locked' => (bool)$person['locked'],
                 'perms' => $permissions,
             ];
+            if ($sharedStaffSession && !empty($person['access_code_encrypted'])) {
+                $staffPerson['accessCode'] = decryptStaffAccessCode($person['access_code_encrypted']);
+            }
+            $staff[] = $staffPerson;
         }
 
         $waiterQuery = $pdo->prepare(
@@ -218,9 +239,13 @@ try {
             'currency' => $restaurant['currency'],
             'heroImage' => $restaurant['hero_image'] ?? '',
             'heroColor' => $restaurant['hero_color'],
+            'latitude' => $restaurant['latitude'] === null ? null : (float)$restaurant['latitude'],
+            'longitude' => $restaurant['longitude'] === null ? null : (float)$restaurant['longitude'],
             'categories' => $categoryNames,
             'menu' => $menu,
-            'primaryWaiterId' => $waiterQuery->fetchColumn() ?: '',
+            'primaryWaiterId' => $waiterStaffSession
+                ? (string)$_SESSION['staff_key']
+                : ($waiterQuery->fetchColumn() ?: ''),
             'staff' => $staff,
             'demo' => [
                 'sales' => $sales,
@@ -240,7 +265,7 @@ try {
         apiResponse(['error' => 'No hay restaurantes cargados en la base de datos.'], 503);
     }
 
-    if (!isStaffAuthenticated()) {
+    if (!$staffAuthenticated) {
         foreach ($restaurants as &$restaurantData) {
             unset($restaurantData['staff'], $restaurantData['primaryWaiterId']);
             $restaurantData['staff'] = [];

@@ -26,8 +26,8 @@ try {
 
     $restaurantInsert = $pdo->prepare(
         'INSERT INTO restaurants
-         (slug, name, cuisine, tagline, opening_hours, currency, hero_image, hero_color, default_table_number)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+         (slug, name, cuisine, tagline, opening_hours, currency, hero_image, hero_color, latitude, longitude, default_table_number)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
     $categoryInsert = $pdo->prepare(
         'INSERT INTO menu_categories (restaurant_id, name, sort_order) VALUES (?, ?, ?)'
@@ -47,8 +47,9 @@ try {
     );
     $staffInsert = $pdo->prepare(
         'INSERT INTO restaurant_staff
-         (restaurant_id, staff_key, name, role_name, zone, color, is_locked, is_primary_waiter)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+         (restaurant_id, staff_key, name, role_name, zone, color, is_locked, is_primary_waiter,
+          access_code_hash, access_code_encrypted, access_code_digest)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
     $permissionInsert = $pdo->prepare(
         'INSERT INTO staff_permissions (staff_id, permission_code, is_allowed) VALUES (?, ?, ?)'
@@ -75,7 +76,8 @@ try {
         $restaurantInsert->execute([
             $restaurant['id'], $restaurant['name'], $restaurant['cuisine'], $restaurant['tagline'],
             $restaurant['openingHours'], $restaurant['currency'], $restaurant['heroImage'] ?: null,
-            $restaurant['heroColor'], $restaurant['defaultTableId'],
+            $restaurant['heroColor'], $restaurant['latitude'] ?? null, $restaurant['longitude'] ?? null,
+            $restaurant['defaultTableId'],
         ]);
         $restaurantId = (int)$pdo->lastInsertId();
 
@@ -114,10 +116,14 @@ try {
 
         $staffIds = [];
         foreach ($restaurant['staff'] as $person) {
+            $accessCode = isWaiterRoleName((string)$person['role'])
+                ? generateStaffAccessCode($pdo, $restaurantId)
+                : null;
             $staffInsert->execute([
                 $restaurantId, $person['id'], $person['name'], $person['role'], $person['zone'],
                 $person['color'], !empty($person['locked']) ? 1 : 0,
                 $person['id'] === $restaurant['primaryWaiterId'] ? 1 : 0,
+                $accessCode['hash'] ?? null, $accessCode['encrypted'] ?? null, $accessCode['digest'] ?? null,
             ]);
             $staffId = (int)$pdo->lastInsertId();
             $staffIds[$person['id']] = $staffId;

@@ -26,9 +26,24 @@ try {
     }
 
     $pdo = databaseConnection();
+    $restaurantQuery = $pdo->prepare('SELECT restaurant_id FROM restaurants WHERE slug = ?');
+    $restaurantQuery->execute([$restaurantSlug]);
+    $restaurantId = $restaurantQuery->fetchColumn();
+    if ($restaurantId === false) {
+        apiResponse(['error' => 'No existe ese restaurante.'], 404);
+    }
+    if (isWaiterStaffAuthenticated()) {
+        requireRestaurantStaffAccess($pdo, (int)$restaurantId, 'pedidos');
+        if ($nextStatus !== 'entregado') {
+            apiResponse(['error' => 'El acceso individual de camarero solo permite marcar pedidos como entregados.'], 403);
+        }
+    } else {
+        requireSharedStaffAuth(true);
+    }
+
     $pdo->beginTransaction();
     $orderQuery = $pdo->prepare(
-        'SELECT o.order_id, o.status
+        'SELECT o.order_id, o.restaurant_id, o.status
          FROM restaurant_orders o
          INNER JOIN restaurants r ON r.restaurant_id = o.restaurant_id
          WHERE r.slug = ? AND o.order_number = ? FOR UPDATE'
