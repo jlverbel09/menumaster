@@ -14,6 +14,7 @@ var actionsApiUrl = new URL("../../api/actions.php", document.currentScript.src)
 var staffAuthApiUrl = new URL("../../api/staff-auth.php", document.currentScript.src).href;
 var tableSessionApiUrl = new URL("../../api/table-session.php", document.currentScript.src).href;
 var restaurantAssetsUrl = new URL("../", document.currentScript.src).href;
+var menuMasterLogoUrl = new URL("assets/logo.jpg", restaurantAssetsUrl).href;
 var publicBaseUrl = "";
 var staffAuthenticated = false;
 var staffAccessType = "none";
@@ -265,6 +266,16 @@ function applyRestaurantSnapshot(data){
   var updated=data.restaurants && data.restaurants[RESTAURANT.id];
   if(!updated) throw new Error("La respuesta del servidor no incluye este restaurante.");
 
+  RESTAURANTS=data.restaurants;
+  var restaurantSelect=document.getElementById("restaurantSelect");
+  var restaurantOptions=Object.keys(RESTAURANTS).map(function(slug){
+    return '<option value="'+esc(slug)+'">'+esc(RESTAURANTS[slug].name)+'</option>';
+  }).join("");
+  if(restaurantSelect && document.activeElement!==restaurantSelect && restaurantSelect.innerHTML!==restaurantOptions){
+    restaurantSelect.innerHTML=restaurantOptions;
+    restaurantSelect.value=RESTAURANT.id;
+  }
+
   var soundEvent=detectOrderSoundEvents(updated);
   var snapshot=JSON.stringify(updated);
   if(snapshot===lastRestaurantSnapshot) return;
@@ -273,7 +284,6 @@ function applyRestaurantSnapshot(data){
     return;
   }
   lastRestaurantSnapshot=snapshot;
-  RESTAURANTS=data.restaurants;
   publicBaseUrl=data.publicBaseUrl||publicBaseUrl;
   RESTAURANT=updated;
   MENU=JSON.parse(JSON.stringify(updated.menu));
@@ -647,7 +657,9 @@ function staffLoginHtml(){
   var title=dedicatedWaiterPanel?"Acceso de camarero":"Acceso de personal";
   var description=dedicatedWaiterPanel
     ?"Introduce tu código individual de seis cifras para abrir la pantalla de camarero."
-    :"Introduce la clave compartida del personal para abrir esta pantalla.";
+    :staffAccessType==="waiter"
+      ?"El código de camarero solo permite abrir su pantalla. Usa la clave compartida del personal para acceder aquí."
+      :"Introduce la clave compartida del personal para abrir esta pantalla.";
   var label=dedicatedWaiterPanel?"Código individual":"Clave del personal";
   var placeholder=dedicatedWaiterPanel?"Código personal de seis cifras":(staffLoginVisibleKey||"Clave de acceso del personal");
   return '<section class="staff-login"><h3>'+title+'</h3>'
@@ -665,8 +677,7 @@ function checkStaffAuth(){
   }).then(function(data){
     staffAccessType=data.accessType||"none";
     if(data.authenticated && staffAccessType==="waiter"){
-      dedicatedWaiterPanel=true;
-      if(data.restaurantId===RESTAURANT.id){
+      if(dedicatedWaiterPanel && data.restaurantId===RESTAURANT.id){
         S.role="camarero";
         document.body.classList.add("panel-only");
         staffAuthenticated=true;
@@ -678,7 +689,7 @@ function checkStaffAuth(){
     }
     staffCsrfToken=data.csrfToken||"";
     staffLoginVisibleKey=data.staffKeyVisible||"";
-    if(staffAuthenticated || S.role==="cliente" || staffLoginVisibleKey || dedicatedWaiterPanel) render();
+    if(staffAuthenticated || S.role==="cliente" || staffLoginVisibleKey || dedicatedWaiterPanel || staffAccessType==="waiter") render();
     if(staffAuthenticated) syncRestaurantData();
   }).catch(function(error){
     console.error("Error al comprobar el acceso del personal:",error);
@@ -974,7 +985,11 @@ function viewCamarero(){
   var ready=S.orders.filter(function(o){return o.status==="listo";}).sort(function(a,b){return a.at-b.at;});
   var bills=Object.keys(S.tables).map(function(k){return S.tables[k];}).filter(function(t){return t.state==="cuenta";});
   var occupied=Object.keys(S.tables).map(function(k){return S.tables[k];}).filter(function(t){return t.state!=="libre";});
-  var html='<div class="whead"><div><h3>Hola, '+esc(me.name)+'</h3><p>Tu zona: '+esc(me.zone)+' · turno de tarde</p></div>'
+  var html='<div class="whead"><div class="whead-main">'
+    +'<div class="whead-brand"><img class="whead-logo" src="'+esc(menuMasterLogoUrl)+'" alt="">'
+    +'<span class="whead-brand-name">MenuMaster<span>Soft</span></span></div>'
+    +'<span class="whead-divider" aria-hidden="true"></span>'
+    +'<div class="whead-greeting"><h3>Hola, '+esc(me.name)+'</h3><p>Tu zona: '+esc(me.zone)+' · turno de tarde</p></div></div>'
     +'<div class="waiter-head-actions">'+soundAlertButtonHtml("camarero")+'<span class="avatar">'+esc(me.name.slice(0,1))+'</span></div></div>';
 
   /* entregar */

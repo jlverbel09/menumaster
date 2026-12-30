@@ -18,14 +18,6 @@ try {
          FROM restaurants
          ORDER BY CASE WHEN slug = "kosta" THEN 0 ELSE 1 END, name'
     )->fetchAll();
-    if ($waiterStaffSession) {
-        $staffRestaurantId = (int)$_SESSION['staff_restaurant_id'];
-        $restaurantRows = array_values(array_filter(
-            $restaurantRows,
-            static fn(array $restaurant): bool => (int)$restaurant['restaurant_id'] === $staffRestaurantId
-        ));
-    }
-
     $restaurants = [];
     foreach ($restaurantRows as $restaurant) {
         $restaurantId = (int)$restaurant['restaurant_id'];
@@ -265,8 +257,10 @@ try {
         apiResponse(['error' => 'No hay restaurantes cargados en la base de datos.'], 503);
     }
 
-    if (!$staffAuthenticated) {
-        foreach ($restaurants as &$restaurantData) {
+    foreach ($restaurants as $slug => &$restaurantData) {
+        $waiterOwnsRestaurant = $waiterStaffSession
+            && $slug === (string)($_SESSION['staff_slug'] ?? '');
+        if (!$sharedStaffSession && !$waiterOwnsRestaurant) {
             unset($restaurantData['staff'], $restaurantData['primaryWaiterId']);
             $restaurantData['staff'] = [];
             $restaurantData['primaryWaiterId'] = '';
@@ -290,8 +284,8 @@ try {
                 'activity' => [],
             ];
         }
-        unset($restaurantData);
     }
+    unset($restaurantData);
 
     apiResponse([
         'publicBaseUrl' => publicBaseUrl(),
