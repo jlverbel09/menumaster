@@ -13,6 +13,7 @@ var orderStatusApiUrl = new URL("../../api/order-status.php", document.currentSc
 var actionsApiUrl = new URL("../../api/actions.php", document.currentScript.src).href;
 var staffAuthApiUrl = new URL("../../api/staff-auth.php", document.currentScript.src).href;
 var tableSessionApiUrl = new URL("../../api/table-session.php", document.currentScript.src).href;
+var menuImportApiUrl = new URL("../../api/menu-import.php", document.currentScript.src).href;
 var restaurantAssetsUrl = new URL("../", document.currentScript.src).href;
 var menuMasterLogoUrl = new URL("assets/logo.jpg", restaurantAssetsUrl).href;
 var publicBaseUrl = "";
@@ -554,6 +555,7 @@ function initState(){
     unavailable:unavailable, selectedTable:RESTAURANT.defaultTableId, adminTab:"salon",
     tablePins:{}, tablePinInput:"", tablePinError:"",
     wOpen:false, wTable:RESTAURANT.defaultTableId, wCat:"Todo", wCart:{}, wNote:"",
+    menuImport:{checking:false,loading:false,status:null,preview:null,result:null,error:""},
     sales:demo.sales, ordersToday:demo.ordersToday, tablesFreed:demo.tablesFreed,
     payments:demo.payments.map(function(payment){
       return {table:payment.table,amount:payment.amount,method:payment.method,at:minsAgo(payment.minutesAgo)};
@@ -1068,7 +1070,8 @@ var ADMIN_TABS=[
   {id:"carta",  label:"Carta y precios",  icon:"menu"},
   {id:"ventas", label:"Ventas del día",   icon:"chart"},
   {id:"equipo", label:"Equipo y permisos",icon:"users"},
-  {id:"ubicacion",label:"Ubicación",      icon:"mapPin"}
+  {id:"ubicacion",label:"Ubicación",      icon:"mapPin"},
+  {id:"importar",label:"Importar carta",   icon:"menu"}
 ];
 function viewAdmin(){
   var tables=Object.keys(S.tables).map(function(k){return S.tables[k];});
@@ -1090,6 +1093,7 @@ function viewAdmin(){
   if(S.adminTab==="ventas") html+=adminVentas();
   if(S.adminTab==="equipo") html+=adminEquipo();
   if(S.adminTab==="ubicacion") html+=adminUbicacion();
+  if(S.adminTab==="importar") html+=adminImportarCarta();
   return html;
 }
 function adminSalon(tables){
@@ -1239,6 +1243,93 @@ function adminUbicacion(){
     +'</div>'
     +(latitude!==""&&longitude!==""?'<p class="location-state">Este restaurante está visible en el mapa.</p>':'<p class="location-state">Este restaurante no aparece en el mapa hasta guardar su ubicación.</p>')
     +'</section></div>';
+}
+function adminImportarCarta(){
+  var state=S.menuImport;
+  var html='<div class="apad"><section class="panel"><h4>Importar platos desde la API</h4>'
+    +'<p class="phint">Consulta la API configurada para este restaurante y revisa la carta antes de importarla. Los platos importados se añaden o actualizan; los platos creados manualmente no se eliminan.</p>';
+  if(state.checking){
+    html+='<p class="location-state" role="status">Comprobando si hay una API configurada...</p>';
+  }else if(!state.status && state.error){
+    html+='<p class="staff-login-error" role="alert">'+esc(state.error)+'</p>'
+      +'<button type="button" class="btn btn-line" data-action="menu-import-check">Volver a comprobar</button>';
+  }else if(!state.status){
+    html+='<button type="button" class="btn btn-palm" data-action="menu-import-check">Comprobar API del restaurante</button>';
+  }else if(!state.status.available){
+    html+='<p class="location-state">No hay una API de carta configurada para '+esc(RESTAURANT.name)+'. Si el restaurante dispone de una API de productos, se puede configurar para habilitar la importación.</p>';
+  }else{
+    html+='<p class="location-state">API disponible para '+esc(state.status.sourceName)+'. La consulta no modifica la carta.</p>';
+    if(state.result){
+      html+='<p class="location-state" role="status">Importación completada: '+state.result.created+' platos añadidos y '+state.result.updated+' actualizados ('+state.result.active+' disponibles en origen).</p>';
+    }
+    if(state.preview){
+      html+='<div class="import-summary"><b>'+state.preview.total+' platos encontrados</b>'
+        +'<span>'+state.preview.active+' disponibles · '+state.preview.categoryCount+' categorías</span>'
+        +'<span>'+state.preview.willCreate+' nuevos · '+state.preview.willUpdate+' se actualizarán</span></div>'
+        +'<ul class="import-categories">'+state.preview.categories.map(function(category){return '<li>'+esc(category)+'</li>';}).join("")+'</ul>'
+        +'<ul class="import-products" aria-label="Muestra de platos encontrados">'
+        +state.preview.samples.map(function(product){return '<li><span><b>'+esc(product.name)+'</b><small>'+esc(product.category)+'</small></span><strong>'+eur(product.price)+'</strong></li>';}).join("")
+        +'</ul>'
+        +'<p class="phint">Al confirmar, se actualizarán los productos vinculados a esta API. No se borrarán los demás platos ni los pedidos existentes.</p>';
+    }
+    if(state.error) html+='<p class="staff-login-error" role="alert">'+esc(state.error)+'</p>';
+    html+='<div class="import-actions">'
+      +'<button type="button" class="btn btn-line" data-action="menu-import-preview" '+(state.loading?'disabled':'')+'>'+(state.loading==='preview'?'Consultando...':'Consultar platos')+'</button>'
+      +(state.preview?'<button type="button" class="btn btn-palm" data-action="menu-import-run" '+(state.loading?'disabled':'')+'>'+(state.loading==='import'?'Importando...':'Importar / actualizar platos')+'</button>':'')
+      +'</div>';
+  }
+  return html+'</section></div>';
+}
+function loadMenuImportStatus(){
+  if(S.menuImport.checking || S.menuImport.status) return;
+  S.menuImport.checking=true;
+  S.menuImport.error="";
+  render();
+  fetch(menuImportApiUrl+"?restaurantId="+encodeURIComponent(RESTAURANT.id),{cache:"no-store"}).then(function(response){
+    return response.json().then(function(data){
+      if(!response.ok) throw new Error(data.error||"No se pudo comprobar la API del restaurante.");
+      return data;
+    });
+  }).then(function(data){
+    S.menuImport.status=data;
+    S.menuImport.checking=false;
+    render();
+  }).catch(function(error){
+    S.menuImport.checking=false;
+    S.menuImport.error=error.message;
+    render();
+  });
+}
+function runMenuImport(action){
+  S.menuImport.loading=action;
+  S.menuImport.error="";
+  render();
+  fetch(menuImportApiUrl,{
+    method:"POST",
+    headers:{"Content-Type":"application/json","X-CSRF-Token":staffCsrfToken},
+    body:JSON.stringify({action:action,restaurantId:RESTAURANT.id})
+  }).then(function(response){
+    return response.json().then(function(data){
+      if(!response.ok) throw new Error(data.error||"No se pudo consultar la API del restaurante.");
+      return data;
+    });
+  }).then(function(data){
+    S.menuImport.loading=false;
+    if(action==="preview"){
+      S.menuImport.preview=data.preview;
+      S.menuImport.status={available:true,sourceName:data.sourceName};
+    }else{
+      S.menuImport.result=data;
+      S.menuImport.preview=null;
+      syncRestaurantData();
+      toast(data.created+" platos añadidos y "+data.updated+" actualizados en la carta de "+RESTAURANT.name+".");
+    }
+    render();
+  }).catch(function(error){
+    S.menuImport.loading=false;
+    S.menuImport.error=error.message;
+    render();
+  });
 }
 
 /* ============ render general ============ */
@@ -1521,7 +1612,21 @@ document.addEventListener("click",function(ev){
     },wo);
   }
   /* administrador */
-  else if(a==="admin-tab"){ S.adminTab=el.getAttribute("data-tab"); render(); }
+  else if(a==="admin-tab"){
+    S.adminTab=el.getAttribute("data-tab");
+    render();
+    if(S.adminTab==="importar") loadMenuImportStatus();
+  }
+  else if(a==="menu-import-check"){
+    S.menuImport.status=null;
+    loadMenuImportStatus();
+  }
+  else if(a==="menu-import-preview"){ runMenuImport("preview"); }
+  else if(a==="menu-import-run"){
+    if(S.menuImport.preview && window.confirm("Se añadirán o actualizarán los platos de la API. Los platos manuales y los pedidos existentes se conservarán. ¿Quieres continuar?")){
+      runMenuImport("import");
+    }
+  }
   else if(a==="save-location"){
     var latitudeValue=document.getElementById("restaurantLatitude").value.trim();
     var longitudeValue=document.getElementById("restaurantLongitude").value.trim();

@@ -410,6 +410,16 @@ select.inp{appearance:none}
 .switch[disabled]{opacity:.55;cursor:not-allowed}
 .add-form{display:grid;grid-template-columns:minmax(180px,1fr) minmax(180px,1fr) 130px 170px auto;gap:10px;align-items:end}
 .add-form label{font-size:12.5px;font-weight:800;color:var(--muted);display:block;margin-bottom:6px}
+.import-summary{display:flex;flex-wrap:wrap;gap:8px 18px;margin:14px 0;padding:13px 15px;border:1px solid var(--line);border-radius:13px;background:#f7f8fc;color:var(--muted);font-size:13px}
+.import-summary b{color:var(--ink)}
+.import-categories{display:flex;flex-wrap:wrap;gap:7px;list-style:none;padding:0;margin:12px 0}
+.import-categories li{padding:5px 10px;border-radius:999px;background:var(--palm-soft);color:var(--palm-d);font-size:12px;font-weight:700}
+.import-products{list-style:none;padding:0;margin:12px 0;border-top:1px solid var(--line)}
+.import-products li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 2px;border-bottom:1px solid var(--line);font-size:13px}
+.import-products li small{display:block;margin-top:3px;color:var(--muted);font-size:11.5px}
+.import-products li strong{font-family:"IBM Plex Mono",monospace;white-space:nowrap}
+.import-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+.import-actions button:disabled{opacity:.6;cursor:wait}
 .bar-row{display:grid;grid-template-columns:150px 1fr 84px;gap:12px;align-items:center;padding:8px 0;font-size:14px}
 .bar-row .bl{font-weight:700}
 .bar-track{background:#e9edf6;border-radius:999px;height:14px;overflow:hidden}
@@ -804,6 +814,6 @@ body.panel-only .screen{min-height:100vh;min-height:100dvh}
 
 <script src="MenuMasterSoft/js/vendor/qrcode-generator.js?v=qr-session-1"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="MenuMasterSoft/js/app.js?v=20261230-restaurant-owner-copy-1"></script>
+<script src="MenuMasterSoft/js/app.js?v=20261230-menu-import-1"></script>
 </body>
 </html>
