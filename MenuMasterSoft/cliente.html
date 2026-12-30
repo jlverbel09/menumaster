@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Sora:wght@600;700;800&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=20261230">
-<link rel="stylesheet" href="css/cliente.css?v=20261230">
+<link rel="stylesheet" href="css/styles.css?v=qr-session-1">
+<link rel="stylesheet" href="css/cliente.css?v=qr-session-1">
 </head>
 <body class="customer-body">
 <div class="band" aria-hidden="true"></div>
@@ -32,6 +32,15 @@
   </section>
 
   <p class="client-qr-note"><span aria-hidden="true">QR</span> <span id="clientQrNote">Ya estás en la mesa 5. Elige tus platos y envía el pedido a cocina.</span></p>
+  <section class="client-access" id="clientAccess" aria-labelledby="clientAccessTitle">
+    <h2 id="clientAccessTitle">Confirma que estás en esta mesa</h2>
+    <p>El QR abre la carta, pero para enviar pedidos necesitas el PIN temporal que te dará el camarero.</p>
+    <form class="client-access-form" id="clientAccessForm">
+      <input id="clientAccessPin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" aria-label="PIN temporal de seis cifras" placeholder="······" required>
+      <button class="btn" type="submit">Validar PIN</button>
+    </form>
+    <p class="client-access-error" id="clientAccessError" role="alert" hidden></p>
+  </section>
   <section class="client-order-status" id="clientOrderStatus" aria-live="polite" hidden></section>
 
   <section class="client-menu-section" aria-labelledby="menuTitle">
@@ -44,6 +53,6 @@
 <div id="clientCartBar"></div>
 <div id="clientSheetRoot"></div>
 <div class="client-toast" id="clientToast" role="status" aria-live="polite"></div>
-<script src="js/cliente.js?v=20270115-sync1"></script>
+<script src="js/cliente.js?v=qr-session-1"></script>
 </body>
 </html>

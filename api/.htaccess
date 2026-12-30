@@ -1,0 +1,12 @@
+<Files "config.local.php">
+  Require all denied
+</Files>
+<Files "config.local.php.example">
+  Require all denied
+</Files>
+<Files "setup-staff-key.php">
+  Require all denied
+</Files>
+<Files "rotate-staff-key.php">
+  Require all denied
+</Files>

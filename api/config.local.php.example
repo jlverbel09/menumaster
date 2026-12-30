@@ -1,0 +1,8 @@
+<?php
+declare(strict_types=1);
+
+return [
+    'staff_key_hash' => 'Generate this with php api/setup-staff-key.php',
+    'staff_key_visible' => 'Shown only to localhost on the staff login screen',
+    'public_base_url' => '',
+];

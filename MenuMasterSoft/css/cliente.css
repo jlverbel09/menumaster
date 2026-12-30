@@ -17,6 +17,14 @@
 .client-qr-note{display:flex;align-items:center;gap:10px;background:#e3e6ff;color:var(--palm-d);border-radius:10px;padding:12px 15px;margin:14px 0 28px;font-size:14px;font-weight:600;line-height:1.45}
 .client-qr-note>span:first-child{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:9px;background:#fff;color:var(--palm);font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:700}
 .client-qr-note>span:last-child{flex:1;min-width:0}
+.client-access{margin:-14px 0 24px;padding:16px;background:#fff8e4;border:1.5px solid #f0d48a;border-radius:13px}
+.client-access[hidden]{display:none}
+.client-access h2{margin:0 0 5px;color:var(--palm-d);font-size:17px}
+.client-access p{margin:0 0 11px;color:var(--muted);font-size:13px;line-height:1.45}
+.client-access-form{display:flex;gap:8px;flex-wrap:wrap}
+.client-access-form input{width:min(180px,100%);min-height:44px;border:1.5px solid var(--line2);border-radius:10px;padding:10px 12px;text-align:center;letter-spacing:.2em;font:700 18px "IBM Plex Mono",monospace}
+.client-access-form button{background:var(--palm);color:#fff}
+.client-access-error{margin-top:9px;color:#a61e4d;font-size:12px;font-weight:700}
 .client-order-status{margin:0 0 22px;padding:14px 16px;border:1.5px solid #b7e3f0;border-radius:12px;background:#dff4fa;color:var(--sea-d);font-weight:700}
 .client-section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:14px}
 .client-section-heading .client-kicker{margin:0 0 4px;color:var(--sea-d);font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:700;text-transform:uppercase}
@@ -80,6 +88,7 @@
   .client-section-heading h2{font-size:22px}
   .client-open-label{font-size:10px}
   .client-qr-note{margin-bottom:23px;padding:11px 12px}
+  .client-access{margin-top:-10px;padding:13px}
   .client-categories{scrollbar-width:none}
   .client-categories::-webkit-scrollbar{display:none}
   .client-dish{gap:9px;padding:10px}

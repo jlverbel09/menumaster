@@ -150,6 +150,24 @@ h1 em{font-style:normal;color:var(--coral)}
 .inp{width:100%;border:1.5px solid var(--line2);border-radius:13px;padding:12px 14px;font:inherit;font-size:15px;background:#fff;color:var(--ink)}
 .inp::placeholder{color:var(--faint)}
 select.inp{appearance:none}
+.staff-login{width:min(440px,calc(100% - 32px));margin:auto;padding:24px;background:#fff;border:1.5px solid var(--line);border-radius:18px;box-shadow:0 12px 32px rgba(30,45,90,.12)}
+.staff-login h3{margin:0 0 6px;color:var(--palm-d)}
+.staff-login p{margin:0 0 16px;color:var(--muted);line-height:1.45}
+.staff-login label,.table-pin-gate label{display:block;margin-bottom:6px;font-size:13px;font-weight:700}
+.staff-login .btn{width:100%;margin-top:12px}
+.staff-session-action{margin-left:auto;border:1px solid var(--line2);border-radius:999px;background:#fff;color:var(--muted);padding:7px 12px;font-size:12px;font-weight:700}
+.table-pin-gate{margin:14px 20px 0;padding:14px;background:#fff8e4;border:1.5px solid #f0d48a;border-radius:13px}
+.table-pin-gate p{margin:0 0 10px;color:var(--muted);font-size:13px;line-height:1.4}
+.table-pin-row{display:flex;gap:8px}
+.table-pin-row .inp{max-width:180px;letter-spacing:.2em;text-align:center}
+.table-pin-row .btn{padding:10px 14px}
+.table-session-pin{display:block;margin-top:8px;color:var(--palm-d);font-family:"IBM Plex Mono",monospace;font-size:18px;font-weight:800;letter-spacing:.12em}
+.detail .qrbox{align-items:flex-start}
+.detail .qrbox .qr-image{width:160px;height:160px}
+.qr-info{min-width:0;flex:1}
+.qr-info .qr-state{display:block;margin-top:7px;font-family:inherit;font-size:12px}
+.qr-info .btn{margin-top:10px}
+.qr-download{display:inline-block;margin-top:8px;color:var(--palm-d);font-size:12px;font-weight:700}
 
 /* ---------- cliente ---------- */
 .hero{position:relative;height:210px;flex:none}

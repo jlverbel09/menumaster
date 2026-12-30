@@ -47,9 +47,14 @@ try {
         $menuQuery->execute([$restaurantId]);
 
         $tableQuery = $pdo->prepare(
-            'SELECT table_number AS id, status AS state, guest_count AS guests,
-                    IF(seated_at IS NULL, 0, TIMESTAMPDIFF(MINUTE, seated_at, NOW())) AS minutesAgo
-             FROM restaurant_tables WHERE restaurant_id = ? ORDER BY table_number'
+            'SELECT rt.table_number AS id, rt.status AS state, rt.guest_count AS guests,
+                    IF(rt.seated_at IS NULL, 0, TIMESTAMPDIFF(MINUTE, rt.seated_at, NOW())) AS minutesAgo,
+                    EXISTS(
+                      SELECT 1 FROM table_sessions ts
+                      WHERE ts.restaurant_id = rt.restaurant_id AND ts.table_id = rt.table_id
+                        AND ts.closed_at IS NULL AND ts.expires_at > NOW()
+                    ) AS sessionActive
+             FROM restaurant_tables rt WHERE rt.restaurant_id = ? ORDER BY rt.table_number'
         );
         $tableQuery->execute([$restaurantId]);
         $tableRows = $tableQuery->fetchAll();
@@ -235,7 +240,36 @@ try {
         apiResponse(['error' => 'No hay restaurantes cargados en la base de datos.'], 503);
     }
 
+    if (!isStaffAuthenticated()) {
+        foreach ($restaurants as &$restaurantData) {
+            unset($restaurantData['staff'], $restaurantData['primaryWaiterId']);
+            $restaurantData['staff'] = [];
+            $restaurantData['primaryWaiterId'] = '';
+            $restaurantData['demo'] = [
+                'sales' => 0,
+                'ordersToday' => 0,
+                'tablesFreed' => 0,
+                'categorySales' => array_fill_keys(array_slice($restaurantData['categories'], 1), 0),
+                'methodSales' => [],
+                'tables' => array_map(static function (array $table): array {
+                    return [
+                        'id' => (int)$table['id'],
+                        'state' => 'libre',
+                        'guests' => 0,
+                        'minutesAgo' => 0,
+                        'sessionActive' => false,
+                    ];
+                }, $restaurantData['demo']['tables']),
+                'orders' => [],
+                'payments' => [],
+                'activity' => [],
+            ];
+        }
+        unset($restaurantData);
+    }
+
     apiResponse([
+        'publicBaseUrl' => publicBaseUrl(),
         'defaultRestaurantId' => isset($restaurants['kosta']) ? 'kosta' : array_key_first($restaurants),
         'restaurants' => $restaurants,
     ]);

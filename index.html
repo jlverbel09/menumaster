@@ -47,6 +47,7 @@ h1 em{font-style:normal;color:var(--coral)}
 .sub{color:var(--muted);font-size:16.5px;line-height:1.55;max-width:640px;margin:0}
 .top-actions{display:flex;gap:10px;align-items:center}
 .btn-ghost{background:#fff;border:1.5px solid var(--line2);color:var(--ink);border-radius:999px;padding:10px 18px;font-weight:700;font-size:14px;display:inline-flex;gap:8px;align-items:center}
+.btn-ghost[hidden]{display:none}
 .btn-ghost:hover{border-color:var(--palm);color:var(--palm-d)}
 .btn-ghost svg{width:16px;height:16px}
 
@@ -162,6 +163,25 @@ h1 em{font-style:normal;color:var(--coral)}
 .inp{width:100%;border:1.5px solid var(--line2);border-radius:13px;padding:12px 14px;font:inherit;font-size:15px;background:#fff;color:var(--ink)}
 .inp::placeholder{color:var(--faint)}
 select.inp{appearance:none}
+.staff-login{width:min(440px,calc(100% - 32px));margin:auto;padding:24px;background:#fff;border:1.5px solid var(--line);border-radius:18px;box-shadow:0 12px 32px rgba(30,45,90,.12)}
+.staff-login h3{margin:0 0 6px;color:var(--palm-d)}
+.staff-login p{margin:0 0 16px;color:var(--muted);line-height:1.45}
+.staff-login label{display:block;margin-bottom:6px;font-size:13px;font-weight:700}
+.staff-login .btn{width:100%;margin-top:12px}
+.staff-login-error,.client-access-error{margin:9px 0 0;color:#a61e4d;font-size:12px;font-weight:700}
+.client-access-error[hidden]{display:none}
+.table-pin-gate{margin:14px 20px 0;padding:14px;background:#fff8e4;border:1.5px solid #f0d48a;border-radius:13px}
+.table-pin-gate p{margin:0 0 10px;color:var(--muted);font-size:13px;line-height:1.4}
+.table-pin-row{display:flex;gap:8px}
+.table-pin-row .inp{max-width:180px;letter-spacing:.2em;text-align:center}
+.table-pin-row .btn{padding:10px 14px}
+.table-session-pin{display:block;margin-top:8px;color:var(--palm-d);font-family:"IBM Plex Mono",monospace;font-size:18px;font-weight:800;letter-spacing:.12em}
+.detail .qrbox{align-items:flex-start}
+.detail .qrbox .qr-image{width:160px;height:160px}
+.qr-info{min-width:0;flex:1}
+.qr-info .qr-state{display:block;margin-top:7px;font-family:inherit;word-break:normal}
+.qr-info .btn{margin-top:10px}
+.qr-download{display:inline-block;margin-top:8px;color:var(--palm-d);font-size:12px;font-weight:700}
 
 /* ---------- cliente ---------- */
 .hero{position:relative;height:210px;flex:none}
@@ -604,6 +624,7 @@ body.panel-only .screen{min-height:100vh;min-height:100dvh}
     <div class="top-actions">
       <label class="restaurant-switch">Elegir restaurante<select id="restaurantSelect" aria-label="Elegir restaurante"><option value="kosta">KOSTA</option><option value="nazca">NAZCA</option></select></label>
       <a class="btn-ghost" href="MenuMasterSoft/cliente.html?restaurantId=kosta" data-restaurant-link="MenuMasterSoft/cliente.html" aria-label="Abrir la carta del cliente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6"/></svg>Abrir cliente</a>
+      <button class="btn-ghost" id="staffLogoutButton" type="button" data-action="staff-logout" hidden>Cerrar sesión</button>
       <a class="btn-ghost" href="MenuMasterSoft/cocina.html?restaurantId=kosta" data-restaurant-link="MenuMasterSoft/cocina.html">Abrir cocina</a>
       <a class="btn-ghost" href="MenuMasterSoft/camarero.html?restaurantId=kosta" data-restaurant-link="MenuMasterSoft/camarero.html">Abrir camarero</a>
       <a class="btn-ghost" href="MenuMasterSoft/administrador.html?restaurantId=kosta" data-restaurant-link="MenuMasterSoft/administrador.html">Abrir administrador</a>
@@ -700,6 +721,7 @@ body.panel-only .screen{min-height:100vh;min-height:100dvh}
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="MenuMasterSoft/js/app.js?v=20270115-sync3"></script>
+<script src="MenuMasterSoft/js/vendor/qrcode-generator.js?v=qr-session-1"></script>
+<script src="MenuMasterSoft/js/app.js?v=qr-session-4"></script>
 </body>
 </html>

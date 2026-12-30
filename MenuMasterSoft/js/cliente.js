@@ -4,6 +4,10 @@ var clientRestaurant=null;
 var clientMenu=[];
 var clientCategories=[];
 var clientTableId=5;
+var clientSessionToken="";
+var clientAuthorized=false;
+var clientAccessError="";
+var clientRequestedTableId=null;
 var clientCart={};
 var clientCategory="Todo";
 var clientNote="";
@@ -87,7 +91,16 @@ function renderClientOrder(){
   status.innerHTML='<strong>Pedido '+clientEscape(clientOrder.id)+': '+clientEscape(statusLabels[clientOrder.status]||"enviado a cocina")+'.</strong> Total: '+clientEur(clientOrder.total)+(clientOrder.paid?" · pago registrado":clientOrder.payChoice==="ahora"?" · pago de demostración registrado":" · pagarás al final");
 }
 
+function renderClientAccess(){
+  var access=document.getElementById("clientAccess");
+  var error=document.getElementById("clientAccessError");
+  access.hidden=clientAuthorized;
+  error.hidden=!clientAccessError;
+  error.textContent=clientAccessError;
+}
+
 function renderClient(){
+  renderClientAccess();
   renderClientCategories();
   renderClientMenu();
   renderClientCartBar();
@@ -109,6 +122,80 @@ function clientHasActiveEditor(){
   return active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
 }
 
+function clientSessionStorageKey(){
+  return "menumaster:"+clientRestaurant.id+":table:"+clientTableId;
+}
+
+function clearClientSession(message){
+  if(clientRestaurant) sessionStorage.removeItem(clientSessionStorageKey());
+  clientSessionToken="";
+  clientAuthorized=false;
+  clientOrder=null;
+  clientAccessError=message||"Esta sesión ya no está activa. Pide un PIN nuevo al camarero.";
+  renderClientAccess();
+  renderClientOrder();
+}
+
+function requestClientSessionStatus(){
+  if(!clientRestaurant || !clientSessionToken) return Promise.resolve(null);
+  return fetch(clientSessionApiUrl,{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({
+      action:"status",restaurantId:clientRestaurant.id,
+      tableNumber:clientTableId,accessToken:clientSessionToken
+    })
+  }).then(function(response){
+    return response.json().then(function(data){
+      if(response.status===401 || data.active===false){
+        clearClientSession("La sesión de esta mesa terminó. Pide un PIN nuevo al camarero.");
+        return null;
+      }
+      if(!response.ok) throw new Error(data.error||"No se pudo consultar el pedido.");
+      clientAuthorized=true;
+      clientAccessError="";
+      clientOrder=data.order?{
+        id:data.order.id,total:data.order.total,payChoice:data.order.paymentTiming,
+        status:data.order.status,paid:!!data.order.paid
+      }:null;
+      renderClient();
+      return data;
+    });
+  });
+}
+
+function verifyClientPin(pin){
+  if(!clientRestaurant) return;
+  var submit=document.querySelector("#clientAccessForm button[type=submit]");
+  submit.disabled=true;
+  fetch(clientSessionApiUrl,{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({
+      action:"verify",restaurantId:clientRestaurant.id,
+      tableNumber:clientTableId,pin:pin
+    })
+  }).then(function(response){
+    return response.json().then(function(data){
+      if(!response.ok) throw new Error(data.error||"No se pudo validar el PIN.");
+      return data;
+    });
+  }).then(function(data){
+    clientSessionToken=data.accessToken;
+    sessionStorage.setItem(clientSessionStorageKey(),clientSessionToken);
+    clientAuthorized=true;
+    clientAccessError="";
+    document.getElementById("clientAccessPin").value="";
+    return requestClientSessionStatus();
+  }).catch(function(error){
+    clientAccessError=error.message;
+    renderClientAccess();
+    console.error(error);
+  }).finally(function(){
+    submit.disabled=false;
+  });
+}
+
 function applyClientSnapshot(data,restaurantId){
   var updated=data.restaurants && data.restaurants[restaurantId];
   if(!updated) throw new Error("La respuesta del servidor no incluye este restaurante.");
@@ -124,20 +211,11 @@ function applyClientSnapshot(data,restaurantId){
   clientRestaurant=updated;
   clientMenu=updated.menu.filter(function(dish){return dish.available;});
   clientCategories=updated.categories;
-  clientTableId=updated.defaultTableId;
+  clientTableId=clientRequestedTableId||updated.defaultTableId;
   Object.keys(clientCart).forEach(function(id){
     if(!clientMenu.some(function(dish){return dish.id===id;})) delete clientCart[id];
   });
   if(clientCategories.indexOf(clientCategory)===-1) clientCategory="Todo";
-
-  var activeOrders=updated.demo.orders.filter(function(order){
-    return order.table===clientTableId && (order.status!=="entregado" || !order.paid);
-  });
-  var latestOrder=activeOrders.length?activeOrders[activeOrders.length-1]:null;
-  clientOrder=latestOrder?{
-    id:latestOrder.id,total:latestOrder.total,payChoice:latestOrder.paymentTiming,
-    status:latestOrder.status,paid:latestOrder.paid
-  }:null;
 
   document.title=clientRestaurant.name+" · Carta y pedidos";
   document.getElementById("restaurantName").textContent=clientRestaurant.name;
@@ -145,7 +223,7 @@ function applyClientSnapshot(data,restaurantId){
   document.getElementById("clientCuisine").textContent=clientRestaurant.cuisine;
   document.getElementById("clientTagline").textContent=clientRestaurant.tagline;
   document.getElementById("clientTableId").textContent=clientTableId;
-  document.getElementById("clientQrNote").textContent="Ya estás en la mesa "+clientTableId+". Elige tus platos y envía el pedido a cocina.";
+  document.getElementById("clientQrNote").textContent="Mesa "+clientTableId+". Pide el PIN temporal al camarero para enviar pedidos desde esta carta.";
   document.getElementById("clientOpenHours").textContent=clientRestaurant.openingHours;
   var hero=document.getElementById("clientHeroImage");
   hero.hidden=!clientRestaurant.heroImage;
@@ -162,12 +240,12 @@ function syncClientData(){
   if(!clientRestaurant || clientSyncing || clientWriteInFlight || document.hidden
     || Date.now()-clientLastLocalWriteAt<2000 || clientHasActiveEditor()) return;
   clientSyncing=true;
-  fetch(clientRestaurantDataUrl,{cache:"no-store"}).then(function(response){
+  var requests=[fetch(clientRestaurantDataUrl,{cache:"no-store"}).then(function(response){
     if(!response.ok) throw new Error("No se pudieron sincronizar los datos del restaurante.");
     return response.json();
-  }).then(function(data){
-    applyClientSnapshot(data,clientRestaurant.id);
-  }).catch(function(error){
+  }).then(function(data){applyClientSnapshot(data,clientRestaurant.id);})];
+  if(clientSessionToken) requests.push(requestClientSessionStatus());
+  Promise.all(requests).catch(function(error){
     console.error("Error al sincronizar la carta y el pedido:",error);
   }).finally(function(){
     clientSyncing=false;
@@ -184,6 +262,11 @@ function startClientSync(){
 
 document.addEventListener("input",function(event){
   if(event.target.id==="clientNote") clientNote=event.target.value;
+});
+
+document.getElementById("clientAccessForm").addEventListener("submit",function(event){
+  event.preventDefault();
+  verifyClientPin(document.getElementById("clientAccessPin").value.trim());
 });
 
 document.addEventListener("click",function(event){
@@ -207,6 +290,11 @@ document.addEventListener("click",function(event){
   else if(action==="pay-method") clientPayMethod=control.getAttribute("data-client-method");
   else if(action==="send-order"){
     if(!clientCount())return;
+    if(!clientAuthorized || !clientSessionToken){
+      clientAccessError="Valida primero el PIN temporal de esta mesa.";
+      renderClientAccess();
+      return;
+    }
     control.disabled=true;
     control.textContent="Enviando pedido...";
     clientWriteInFlight=true;
@@ -214,13 +302,18 @@ document.addEventListener("click",function(event){
     fetch(clientOrdersUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
       restaurantId:clientRestaurant.id,
       tableNumber:clientTableId,
+      tableToken:clientSessionToken,
       items:Object.keys(clientCart).map(function(id){return {id:id,qty:clientCart[id]};}),
       note:clientNote,
       paymentTiming:clientPayChoice,
       paymentMethod:clientPayMethod
     })}).then(function(response){
       return response.json().then(function(data){
-        if(!response.ok)throw new Error(data.error||"No se pudo enviar el pedido.");
+        if(!response.ok){
+          var error=new Error(data.error||"No se pudo enviar el pedido.");
+          error.status=response.status;
+          throw error;
+        }
         return data;
       });
     }).then(function(data){
@@ -235,6 +328,7 @@ document.addEventListener("click",function(event){
       renderClient();
       showClientToast("Pedido enviado a cocina para la mesa "+clientTableId+".");
     }).catch(function(error){
+      if(error.status===403) clearClientSession(error.message);
       renderClient();
       showClientToast(error.message);
       console.error(error);
@@ -248,13 +342,26 @@ document.addEventListener("click",function(event){
 
 var clientRestaurantDataUrl=new URL("../../api/restaurants.php",document.currentScript.src).href;
 var clientOrdersUrl=new URL("../../api/orders.php",document.currentScript.src).href;
+var clientSessionApiUrl=new URL("../../api/table-session.php",document.currentScript.src).href;
 var requestedRestaurantId=(new URLSearchParams(window.location.search).get("restaurantId")||"").toLowerCase();
+var requestedTableValue=new URLSearchParams(window.location.search).get("tableNumber");
 fetch(clientRestaurantDataUrl,{cache:"no-store"}).then(function(response){
   if(!response.ok) throw new Error("No se pudieron cargar los datos de restaurantes desde el servidor.");
   return response.json();
 }).then(function(data){
   var id=requestedRestaurantId||data.defaultRestaurantId;
+  if(requestedTableValue!==null){
+    clientRequestedTableId=Number(requestedTableValue);
+    if(!Number.isInteger(clientRequestedTableId)||clientRequestedTableId<1
+      ||!data.restaurants[id]||clientRequestedTableId>data.restaurants[id].tableCount){
+      throw new Error("El número de mesa del QR no es válido.");
+    }
+  }
   applyClientSnapshot(data,id);
+  clientSessionToken=sessionStorage.getItem(clientSessionStorageKey())||"";
+  if(clientSessionToken) requestClientSessionStatus().catch(function(error){
+    console.error("No se pudo validar la sesión de esta mesa:",error);
+  });
   startClientSync();
 }).catch(function(error){
   var root=document.getElementById("clientMenu");

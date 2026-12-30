@@ -24,6 +24,9 @@ try {
         || !is_array($items) || count($items) < 1 || count($items) > 50) {
         apiResponse(['error' => 'Revisa el restaurante, la mesa y los artículos del pedido.'], 400);
     }
+    if ($source === 'camarero') {
+        requireStaffAuth(true);
+    }
 
     $quantities = [];
     foreach ($items as $item) {
@@ -75,6 +78,11 @@ try {
     if (!$table) {
         $pdo->rollBack();
         apiResponse(['error' => 'La mesa seleccionada no existe en este restaurante.'], 404);
+    }
+    if ($source === 'cliente'
+        && !validTableSessionToken($pdo, $restaurantId, (int)$table['table_id'], $input['tableToken'] ?? null)) {
+        $pdo->rollBack();
+        apiResponse(['error' => 'Verifica el PIN temporal de esta mesa antes de enviar el pedido.'], 403);
     }
 
     $menuQuery = $pdo->prepare(

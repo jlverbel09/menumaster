@@ -18,6 +18,11 @@ try {
         ], true)) {
         apiResponse(['error' => 'La acción o el restaurante no son válidos.'], 400);
     }
+    $customerTableAction = in_array($action, ['request_bill', 'pay_table'], true)
+        && isset($input['tableToken']);
+    if (!$customerTableAction) {
+        requireStaffAuth(true);
+    }
 
     $pdo = databaseConnection();
     $restaurantQuery = $pdo->prepare('SELECT restaurant_id FROM restaurants WHERE slug = ?');
@@ -47,6 +52,12 @@ try {
             $pdo->rollBack();
             apiResponse(['error' => 'La mesa no existe en este restaurante.'], 404);
         }
+        if ($customerTableAction
+            && (!validTableSessionToken($pdo, $restaurantId, (int)$table['table_id'], $input['tableToken'])
+                || !empty($input['releaseTable']))) {
+            $pdo->rollBack();
+            apiResponse(['error' => 'La sesión de esta mesa no autoriza esta operación.'], 403);
+        }
 
         if ($action === 'request_bill') {
             $update = $pdo->prepare(
@@ -61,6 +72,11 @@ try {
                  WHERE restaurant_id = ? AND table_id = ?'
             );
             $update->execute([$restaurantId, (int)$table['table_id']]);
+            $closeSession = $pdo->prepare(
+                'UPDATE table_sessions SET closed_at = NOW()
+                 WHERE restaurant_id = ? AND table_id = ? AND closed_at IS NULL'
+            );
+            $closeSession->execute([$restaurantId, (int)$table['table_id']]);
         } else {
             $methodMap = [
                 'tarjeta' => 'tarjeta_movil',
@@ -134,6 +150,13 @@ try {
             );
             $state = $releaseTable ? 'libre' : 'ocupada';
             $update->execute([$state, $state, $state, $restaurantId, (int)$table['table_id']]);
+            if ($releaseTable) {
+                $closeSession = $pdo->prepare(
+                    'UPDATE table_sessions SET closed_at = NOW()
+                     WHERE restaurant_id = ? AND table_id = ? AND closed_at IS NULL'
+                );
+                $closeSession->execute([$restaurantId, (int)$table['table_id']]);
+            }
         }
     } elseif ($action === 'set_price' || $action === 'set_availability') {
         $itemKey = trim((string)($input['itemId'] ?? ''));

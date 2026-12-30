@@ -8,6 +8,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 try {
+    requireStaffAuth(true);
     $input = apiInput();
     $restaurantSlug = strtolower(trim((string)($input['restaurantId'] ?? '')));
     $orderNumber = trim((string)($input['orderId'] ?? ''));

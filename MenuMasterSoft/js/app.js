@@ -11,7 +11,14 @@ var restaurantDataUrl = new URL("../../api/restaurants.php", document.currentScr
 var ordersApiUrl = new URL("../../api/orders.php", document.currentScript.src).href;
 var orderStatusApiUrl = new URL("../../api/order-status.php", document.currentScript.src).href;
 var actionsApiUrl = new URL("../../api/actions.php", document.currentScript.src).href;
+var staffAuthApiUrl = new URL("../../api/staff-auth.php", document.currentScript.src).href;
+var tableSessionApiUrl = new URL("../../api/table-session.php", document.currentScript.src).href;
 var restaurantAssetsUrl = new URL("../", document.currentScript.src).href;
+var publicBaseUrl = "";
+var staffAuthenticated = false;
+var staffCsrfToken = "";
+var staffLoginError = "";
+var staffLoginVisibleKey = "";
 var restaurantSyncTimer = null;
 var restaurantSyncing = false;
 var lastLocalWriteAt = 0;
@@ -21,19 +28,29 @@ var lastRestaurantSnapshot = "";
 function saveOrderToServer(order, localOrder){
   lastLocalWriteAt=Date.now();
   localWritesInFlight+=1;
+  if(order.source==="cliente") order.tableToken=getTableSessionToken(order.tableNumber);
+  var headers={"Content-Type":"application/json"};
+  if(order.source==="camarero" && staffCsrfToken) headers["X-CSRF-Token"]=staffCsrfToken;
   return fetch(ordersApiUrl,{
     method:"POST",
-    headers:{"Content-Type":"application/json"},
+    headers:headers,
     body:JSON.stringify(order)
   }).then(function(response){
     return response.json().then(function(data){
-      if(!response.ok)throw new Error(data.error||"No se pudo guardar el pedido.");
+      if(!response.ok){
+        var error=new Error(data.error||"No se pudo guardar el pedido.");
+        error.status=response.status;
+        throw error;
+      }
       return data;
     });
   }).then(function(data){
     localOrder.id=data.order.id;
     render();
   }).catch(function(error){
+    if(error.status===403 && order.source==="cliente"){
+      clearTableSessionToken(order.tableNumber,error.message);
+    }
     toast(error.message);
     console.error(error);
   }).finally(function(){
@@ -45,9 +62,11 @@ function saveOrderToServer(order, localOrder){
 function saveOrderStatusToServer(order, previousStatus){
   lastLocalWriteAt=Date.now();
   localWritesInFlight+=1;
+  var headers={"Content-Type":"application/json"};
+  if(staffCsrfToken) headers["X-CSRF-Token"]=staffCsrfToken;
   return fetch(orderStatusApiUrl,{
     method:"POST",
-    headers:{"Content-Type":"application/json"},
+    headers:headers,
     body:JSON.stringify({restaurantId:RESTAURANT.id,orderId:order.id,status:order.status})
   }).then(function(response){
     return response.json().then(function(data){
@@ -68,16 +87,30 @@ function saveOrderStatusToServer(order, previousStatus){
 function saveDemoAction(action){
   lastLocalWriteAt=Date.now();
   localWritesInFlight+=1;
+  var payload=Object.assign({restaurantId:RESTAURANT.id},action);
+  if((action.action==="request_bill" || action.action==="pay_table")
+    && !action.releaseTable && !payload.tableToken) {
+    payload.tableToken=getTableSessionToken(action.tableNumber);
+  }
+  var headers={"Content-Type":"application/json"};
+  if(staffCsrfToken) headers["X-CSRF-Token"]=staffCsrfToken;
   return fetch(actionsApiUrl,{
     method:"POST",
-    headers:{"Content-Type":"application/json"},
-    body:JSON.stringify(Object.assign({restaurantId:RESTAURANT.id},action))
+    headers:headers,
+    body:JSON.stringify(payload)
   }).then(function(response){
     return response.json().then(function(data){
-      if(!response.ok)throw new Error(data.error||"No se pudo guardar el cambio.");
+      if(!response.ok){
+        var error=new Error(data.error||"No se pudo guardar el cambio.");
+        error.status=response.status;
+        throw error;
+      }
       return data;
     });
   }).catch(function(error){
+    if(error.status===403 && payload.tableToken){
+      clearTableSessionToken(action.tableNumber,error.message);
+    }
     toast(error.message);
     console.error(error);
   }).finally(function(){
@@ -100,6 +133,7 @@ function applyRestaurantSnapshot(data){
   if(hasActiveEditor()) return;
   lastRestaurantSnapshot=snapshot;
   RESTAURANTS=data.restaurants;
+  publicBaseUrl=data.publicBaseUrl||publicBaseUrl;
   RESTAURANT=updated;
   MENU=JSON.parse(JSON.stringify(updated.menu));
   BASE_MENU=JSON.parse(JSON.stringify(updated.menu));
@@ -119,9 +153,13 @@ function applyRestaurantSnapshot(data){
   if(CATS.indexOf(S.wCat)===-1) S.wCat="Todo";
 
   S.tables={};
-  for(var i=1;i<=RESTAURANT.tableCount;i++) S.tables[i]={n:i,state:"libre",guests:0,since:null};
+  for(var i=1;i<=RESTAURANT.tableCount;i++) S.tables[i]={n:i,state:"libre",guests:0,since:null,sessionActive:false};
   updated.demo.tables.forEach(function(table){
-    S.tables[table.id]={n:table.id,state:table.state,guests:table.guests,since:minsAgo(table.minutesAgo)};
+    S.tables[table.id]={
+      n:table.id,state:table.state,guests:table.guests,since:minsAgo(table.minutesAgo),
+      sessionActive:!!table.sessionActive
+    };
+    if(!table.sessionActive) delete S.tablePins[table.id];
   });
   S.orders=updated.demo.orders.map(function(order){
     return {
@@ -168,6 +206,7 @@ function loadRestaurantData(){
     return response.json();
   }).then(function(data){
     RESTAURANTS=data.restaurants;
+    publicBaseUrl=data.publicBaseUrl||"";
     var requestedId=new URLSearchParams(window.location.search).get("restaurantId");
     var id=(requestedId||data.defaultRestaurantId).toLowerCase();
     RESTAURANT=RESTAURANTS[id];
@@ -216,6 +255,7 @@ function loadRestaurantData(){
     render();
     lastRestaurantSnapshot=JSON.stringify(RESTAURANT);
     startRestaurantSync();
+    checkStaffAuth();
     return RESTAURANT;
   }).catch(function(error){
     var screen=document.getElementById("screen");
@@ -278,6 +318,7 @@ function initState(){
     role:"cliente", cat:"Todo", cart:{}, note:"", sheet:null,
     payChoice:"ahora", payMethod:"tarjeta",
     unavailable:unavailable, selectedTable:RESTAURANT.defaultTableId, adminTab:"salon",
+    tablePins:{}, tablePinInput:"", tablePinError:"",
     wOpen:false, wTable:RESTAURANT.defaultTableId, wCat:"Todo", wCart:{}, wNote:"",
     sales:demo.sales, ordersToday:demo.ordersToday, tablesFreed:demo.tablesFreed,
     payments:demo.payments.map(function(payment){
@@ -287,9 +328,12 @@ function initState(){
     flags:{ordered:false, cooked:false, delivered:false, bill:false, freed:false},
     tables:{}, orders:[], log:[], staff:JSON.parse(JSON.stringify(RESTAURANT.staff))
   };
-  for(var i=1;i<=RESTAURANT.tableCount;i++) S.tables[i]={n:i,state:"libre",guests:0,since:null};
+  for(var i=1;i<=RESTAURANT.tableCount;i++) S.tables[i]={n:i,state:"libre",guests:0,since:null,sessionActive:false};
   demo.tables.forEach(function(table){
-    S.tables[table.id]={n:table.id,state:table.state,guests:table.guests,since:minsAgo(table.minutesAgo)};
+    S.tables[table.id]={
+      n:table.id,state:table.state,guests:table.guests,since:minsAgo(table.minutesAgo),
+      sessionActive:!!table.sessionActive
+    };
   });
   demo.orders.forEach(function(order){
     var demoOrder=mkOrder(order.table,order.items,order.status,order.minutesAgo,order.note,order.paid,order.source);
@@ -350,20 +394,101 @@ function toast(msg){
   clearTimeout(toastTimer);
   toastTimer=setTimeout(function(){t.classList.remove("show");},3600);
 }
-function qrSvg(n,size){
-  var seed=n*7919+13, cells=21, out=[];
-  function rnd(){ seed=(seed*1103515245+12345)%2147483648; return seed/2147483648; }
-  function finder(x,y){
-    out.push('<rect x="'+x+'" y="'+y+'" width="7" height="7" fill="#12312a"/>');
-    out.push('<rect x="'+(x+1)+'" y="'+(y+1)+'" width="5" height="5" fill="#fff"/>');
-    out.push('<rect x="'+(x+2)+'" y="'+(y+2)+'" width="3" height="3" fill="#12312a"/>');
-  }
-  for(var y=0;y<cells;y++)for(var x=0;x<cells;x++){
-    var inFinder=(x<8&&y<8)||(x>cells-9&&y<8)||(x<8&&y>cells-9);
-    if(!inFinder && rnd()>0.52) out.push('<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="#12312a"/>');
-  }
-  finder(0,0); finder(cells-7,0); finder(0,cells-7);
-  return '<svg width="'+size+'" height="'+size+'" viewBox="-1 -1 23 23" role="img" aria-label="Código QR de la mesa '+n+'" style="background:#fff">'+out.join("")+'</svg>';
+function tableQrUrl(tableNumber){
+  var base=(publicBaseUrl||window.location.origin).replace(/\/+$/,"")+"/";
+  var url=new URL("MenuMasterSoft/cliente.html",base);
+  url.searchParams.set("restaurantId",RESTAURANT.id);
+  url.searchParams.set("tableNumber",tableNumber);
+  return url.toString();
+}
+function qrSvg(n,url){
+  var code=qrcode(0,"M");
+  code.addData(url,"Byte");
+  code.make();
+  return code.createSvgTag({cellSize:4,margin:4,scalable:true})
+    .replace("<svg ","<svg class=\"qr-image\" role=\"img\" aria-label=\"Código QR de la mesa "+n+"\" ");
+}
+function tableSessionStorageKey(tableNumber){
+  return "menumaster:"+RESTAURANT.id+":table:"+tableNumber;
+}
+function getTableSessionToken(tableNumber){
+  return sessionStorage.getItem(tableSessionStorageKey(tableNumber))||"";
+}
+function clearTableSessionToken(tableNumber,message){
+  sessionStorage.removeItem(tableSessionStorageKey(tableNumber));
+  S.tablePinError=message||"La sesión de esta mesa terminó. Pide un PIN nuevo al camarero.";
+  render();
+}
+function staffLoginHtml(){
+  var keyPlaceholder=staffLoginVisibleKey||"Clave de acceso del personal";
+  return '<section class="staff-login"><h3>Acceso de personal</h3>'
+    +'<p>Introduce la clave compartida del camarero y administrador para abrir esta pantalla.</p>'
+    +'<form id="staffLoginForm"><label for="staffAccessKey">Clave del personal</label>'
+    +'<input class="inp" id="staffAccessKey" name="key" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" value="'+esc(staffLoginVisibleKey)+'" placeholder="'+esc(keyPlaceholder)+'" required>'
+    +'<button class="btn btn-palm" type="submit">Iniciar sesión</button>'
+    +(staffLoginError?'<p class="staff-login-error" role="alert">'+esc(staffLoginError)+'</p>':"")
+    +'</form></section>';
+}
+function checkStaffAuth(){
+  fetch(staffAuthApiUrl,{cache:"no-store"}).then(function(response){
+    if(!response.ok) throw new Error("No se pudo comprobar la sesión del personal.");
+    return response.json();
+  }).then(function(data){
+    staffAuthenticated=!!data.authenticated;
+    staffCsrfToken=data.csrfToken||"";
+    staffLoginVisibleKey=data.staffKeyVisible||"";
+    if(staffAuthenticated || S.role==="cliente" || staffLoginVisibleKey) render();
+    if(staffAuthenticated) syncRestaurantData();
+  }).catch(function(error){
+    console.error("Error al comprobar el acceso del personal:",error);
+  });
+}
+function verifyTablePin(tableNumber,pin){
+  fetch(tableSessionApiUrl,{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action:"verify",restaurantId:RESTAURANT.id,tableNumber:tableNumber,pin:pin})
+  }).then(function(response){
+    return response.json().then(function(data){
+      if(!response.ok) throw new Error(data.error||"No se pudo validar el PIN.");
+      return data;
+    });
+  }).then(function(data){
+    sessionStorage.setItem(tableSessionStorageKey(tableNumber),data.accessToken);
+    S.tablePinInput="";
+    S.tablePinError="";
+    render();
+    toast("Mesa verificada. Ya puedes enviar pedidos.");
+  }).catch(function(error){
+    S.tablePinError=error.message;
+    render();
+    toast(error.message);
+  });
+}
+function openTableSession(tableNumber){
+  localWritesInFlight+=1;
+  lastLocalWriteAt=Date.now();
+  fetch(tableSessionApiUrl,{
+    method:"POST",
+    headers:{"Content-Type":"application/json","X-CSRF-Token":staffCsrfToken},
+    body:JSON.stringify({action:"open",restaurantId:RESTAURANT.id,tableNumber:tableNumber})
+  }).then(function(response){
+    return response.json().then(function(data){
+      if(!response.ok) throw new Error(data.error||"No se pudo abrir la sesión de la mesa.");
+      return data;
+    });
+  }).then(function(data){
+    S.tablePins[tableNumber]=data.pin;
+    S.tables[tableNumber].sessionActive=true;
+    render();
+    toast("PIN temporal para la mesa "+tableNumber+": "+data.pin+". Entrégalo solo a sus clientes.");
+  }).catch(function(error){
+    toast(error.message);
+    console.error(error);
+  }).finally(function(){
+    localWritesInFlight-=1;
+    lastLocalWriteAt=Date.now();
+  });
 }
 
 /* ============ cabecera: roles, pasos, tecnología, registro ============ */
@@ -470,6 +595,7 @@ function trackerHtml(){
 function viewCliente(){
   var tableId=RESTAURANT.defaultTableId;
   var table=S.tables[tableId], total=tableTotal(tableId), due=tableDue(tableId);
+  var hasTableAccess=!!getTableSessionToken(tableId);
   var dishes=MENU.filter(function(d){return S.cat==="Todo"||d.cat===S.cat;});
   var heroImage=RESTAURANT.heroImage?new URL(RESTAURANT.heroImage,restaurantAssetsUrl).href:"";
   var billHtml="";
@@ -481,7 +607,7 @@ function viewCliente(){
       +'<button type="button" class="btn btn-sea" data-action="open-bill">'+icon("phone")+'Mejor pago desde el móvil</button></div>';
   } else if(total>0 && due===0){
     billHtml+='<div class="billbox paid"><div><small>Todo pagado · gracias por venir a '+esc(RESTAURANT.name)+'</small><b>'+eur(total)+'</b></div>'
-      +'<button type="button" class="btn btn-line" data-action="leave">'+icon("check")+'Ya nos vamos · liberar mesa</button></div>';
+      +'<small>La mesa se libera desde la pantalla del camarero o administrador.</small></div>';
   }
   var html=''
   +'<div class="hero" style="background:'+RESTAURANT.heroColor+'"><img src="'+esc(heroImage)+'" alt="'+esc(RESTAURANT.name+" restaurant hero")+'"'+(heroImage?"":" hidden")+'>'
@@ -489,6 +615,10 @@ function viewCliente(){
   +'<div class="mesa-pill"><small>Tu mesa</small><b>'+tableId+'</b></div></div><div class="band" aria-hidden="true"></div></div>'
   +'<div class="qr-note">'+icon("qr")+'<span>Has entrado con el QR de tu mesa '+tableId+'. Pide sin esperar y paga al pedir o al final, como prefieras.</span></div>'
   + trackerHtml()
+  + (hasTableAccess?"":'<form class="table-pin-gate" id="tablePinForm"><b>Confirma que estás en la mesa</b><p>El QR abre la carta; pide al camarero el PIN temporal de seis cifras para poder enviar pedidos.</p>'
+    +'<div class="table-pin-row"><input class="inp" id="tablePinInput" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="······" value="'+esc(S.tablePinInput)+'" required>'
+    +'<button type="submit" class="btn btn-palm">Validar PIN</button></div>'
+    +(S.tablePinError?'<p class="client-access-error" role="alert">'+esc(S.tablePinError)+'</p>':"")+'</form>')
   + billHtml
   + catsHtml(S.cat,"cat")
   +'<div class="menu">'+dishes.map(function(d){return dishHtml(d,S.cart,"");}).join("")+'</div>';
@@ -716,12 +846,19 @@ function adminSalon(tables){
       }).join("")
     +'</div></section>';
   var selOrders=tableOrders(sel.n), due=tableDue(sel.n);
+  var qrUrl=tableQrUrl(sel.n);
+  var qrMarkup=qrSvg(sel.n,qrUrl);
+  var qrDownloadUrl="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(qrMarkup);
   html+='<section class="panel detail"><h4>Mesa '+sel.n+'</h4><p class="phint">'
     +(sel.state==="libre" ? "Libre y lista para el siguiente cliente." :
       sel.state==="cuenta" ? "Ha pedido la cuenta. Cobra para liberarla." :
       due===0 ? "En servicio y ya pagó desde el móvil." :
       "En servicio desde hace "+elapsed(sel.since)+".")+'</p>'
-    +'<div class="qrbox">'+qrSvg(sel.n,74)+'<div><b>QR de la mesa '+sel.n+'</b><span>menumastersoft.com/'+RESTAURANT.id+'/mesa/'+sel.n+'</span></div></div>';
+    +'<div class="qrbox">'+qrMarkup+'<div class="qr-info"><b>QR de la mesa '+sel.n+'</b><span>'+esc(qrUrl)+'</span>'
+    +'<span class="qr-state">'+(sel.sessionActive?"Sesión activa: entrega el PIN temporal al cliente.":"Sin sesión activa: no se aceptan pedidos.")+'</span>'
+    +'<button type="button" class="btn btn-line" data-action="open-table-session" data-n="'+sel.n+'">'+(sel.sessionActive?"Generar un PIN nuevo":"Abrir sesión y generar PIN")+'</button>'
+    +(S.tablePins[sel.n]?'<span class="table-session-pin">PIN: '+esc(S.tablePins[sel.n])+'</span>':"")
+    +'<a class="qr-download" href="'+qrDownloadUrl+'" download="menumaster-'+esc(RESTAURANT.id)+'-mesa-'+sel.n+'.svg">Descargar QR para imprimir</a></div></div>';
   if(selOrders.length){
     html+=selOrders.map(function(o){
       return o.items.map(function(it){
@@ -735,7 +872,7 @@ function adminSalon(tables){
     else html+='<button type="button" class="btn btn-palm" data-action="free" data-n="'+sel.n+'">'+icon("check")+'Liberar mesa (ya pagó)</button>';
     html+='<button type="button" class="btn btn-line" data-action="free" data-n="'+sel.n+'">Liberar sin cobrar</button>';
   } else {
-    html+='<div class="empty" style="padding:20px 10px"><span class="eic">'+icon("qr")+'</span><b>Sin pedidos</b>En cuanto alguien escanee el QR y pida, la mesa se ocupará sola.</div>';
+    html+='<div class="empty" style="padding:20px 10px"><span class="eic">'+icon("qr")+'</span><b>Sin pedidos</b>Abre una sesión, comparte el PIN solo con los clientes de la mesa y podrán pedir al escanear el QR.</div>';
   }
   return html+'</section></div>';
 }
@@ -838,6 +975,8 @@ function restoreMenu(){
 function render(){
   var y=window.scrollY;
   renderRoles(); renderSteps(); renderTech(); renderLog();
+  var logout=document.getElementById("staffLogoutButton");
+  if(logout) logout.hidden=!staffAuthenticated;
   var role=ROLES.filter(function(r){return r.id===S.role;})[0];
   var dev=document.getElementById("device");
   dev.className="device "+role.device;
@@ -848,7 +987,7 @@ function render(){
   var scr=document.getElementById("screen");
   scr.className="screen"+(S.role==="cocina"?" dark":"");
   scr.setAttribute("aria-labelledby","tab-"+role.id);
-  scr.innerHTML=VIEWS[S.role]();
+  scr.innerHTML=S.role!=="cliente"&&!staffAuthenticated?staffLoginHtml():VIEWS[S.role]();
   var note=document.getElementById("noteInput");
   if(note){ note.addEventListener("input",function(){ S.note=note.value; }); }
   var wnote=document.getElementById("wNoteInput");
@@ -860,7 +999,8 @@ function render(){
 function findOrder(id){ return S.orders.filter(function(o){return o.id===id;})[0]; }
 function freeTable(n){
   S.orders=S.orders.filter(function(o){return o.table!==n;});
-  S.tables[n]={n:n,state:"libre",guests:0,since:null};
+  S.tables[n]={n:n,state:"libre",guests:0,since:null,sessionActive:false};
+  delete S.tablePins[n];
   S.tablesFreed+=1;
   if(n===RESTAURANT.defaultTableId){ S.flags.freed=true; S.cart={}; S.note=""; S.sheet=null; }
 }
@@ -886,6 +1026,40 @@ document.getElementById("roles").addEventListener("keydown",function(ev){
   document.getElementById("tab-"+S.role).focus();
 });
 
+document.addEventListener("input",function(ev){
+  if(ev.target.id==="tablePinInput") S.tablePinInput=ev.target.value;
+});
+
+document.addEventListener("submit",function(ev){
+  if(ev.target.id==="staffLoginForm"){
+    ev.preventDefault();
+    staffLoginError="";
+    fetch(staffAuthApiUrl,{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({action:"login",key:document.getElementById("staffAccessKey").value})
+    }).then(function(response){
+      return response.json().then(function(data){
+        if(!response.ok) throw new Error(data.error||"No se pudo iniciar sesión.");
+        return data;
+      });
+    }).then(function(data){
+      staffAuthenticated=true;
+      staffCsrfToken=data.csrfToken;
+      staffLoginVisibleKey="";
+      document.activeElement.blur();
+      render();
+      syncRestaurantData();
+    }).catch(function(error){
+      staffLoginError=error.message;
+      render();
+    });
+  } else if(ev.target.id==="tablePinForm"){
+    ev.preventDefault();
+    verifyTablePin(RESTAURANT.defaultTableId,S.tablePinInput.trim());
+  }
+});
+
 document.addEventListener("click",function(ev){
   var el=ev.target.closest("[data-action]");
   if(!el) return;
@@ -894,6 +1068,31 @@ document.addEventListener("click",function(ev){
 
   if(a==="role"){ S.role=el.getAttribute("data-role"); S.sheet=null; render(); document.getElementById("tab-"+S.role).focus(); }
   else if(a==="reset"){ restoreMenu(); initState(); render(); toast("Demo reiniciada. Empieza pidiendo como cliente en la mesa "+mainTable+"."); }
+  else if(a==="staff-logout"){
+    fetch(staffAuthApiUrl,{
+      method:"POST",
+      headers:{"Content-Type":"application/json","X-CSRF-Token":staffCsrfToken},
+      body:JSON.stringify({action:"logout"})
+    }).then(function(response){
+      return response.json().then(function(data){
+        if(!response.ok) throw new Error(data.error||"No se pudo cerrar la sesión.");
+        return data;
+      });
+    }).then(function(){
+      staffAuthenticated=false;
+      staffCsrfToken="";
+      staffLoginVisibleKey="";
+      render();
+      checkStaffAuth();
+      toast("Sesión del personal cerrada.");
+    }).catch(function(error){
+      toast(error.message);
+      console.error(error);
+    });
+  }
+  else if(a==="open-table-session"){
+    openTableSession(parseInt(el.getAttribute("data-n"),10));
+  }
   else if(a==="cat"){ S.cat=el.getAttribute("data-cat"); render(); }
   else if(a==="add"){ var id=el.getAttribute("data-id"); S.cart[id]=(S.cart[id]||0)+1; render(); }
   else if(a==="sub"){ var id2=el.getAttribute("data-id"); S.cart[id2]--; if(S.cart[id2]<=0) delete S.cart[id2]; render(); }
@@ -904,6 +1103,10 @@ document.addEventListener("click",function(ev){
   else if(a==="pay-choice"){ S.payChoice=el.getAttribute("data-c"); render(); }
   else if(a==="pay-method"){ S.payMethod=el.getAttribute("data-m"); render(); }
   else if(a==="send"){
+    if(!getTableSessionToken(mainTable)){
+      toast("Introduce primero el PIN temporal que te dio el camarero.");
+      return;
+    }
     var items=Object.keys(S.cart).map(function(k){return {id:k,qty:S.cart[k]};});
     if(!items.length) return;
     var payNow = S.payChoice==="ahora";
@@ -933,6 +1136,10 @@ document.addEventListener("click",function(ev){
     },o);
   }
   else if(a==="pay-bill"){
+    if(!getTableSessionToken(mainTable)){
+      toast("Introduce primero el PIN temporal que te dio el camarero.");
+      return;
+    }
     var unpaid=tableOrders(mainTable).filter(function(o){return !o.paid;});
     var due=tableDue(mainTable);
     unpaid.forEach(function(o){ o.paid=true; });
@@ -945,6 +1152,10 @@ document.addEventListener("click",function(ev){
     saveDemoAction({action:"pay_table",tableNumber:mainTable,paymentMethod:S.payMethod,releaseTable:false});
   }
   else if(a==="bill-waiter"){
+    if(!getTableSessionToken(mainTable)){
+      toast("Introduce primero el PIN temporal que te dio el camarero.");
+      return;
+    }
     S.tables[mainTable].state="cuenta"; S.flags.bill=true; S.sheet=null;
     addLog("<b>Mesa "+mainTable+"</b> ha pedido la cuenta ("+eur(tableDue(mainTable))+")","orange");
     render();
