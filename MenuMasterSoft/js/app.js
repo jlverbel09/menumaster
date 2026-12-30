@@ -24,6 +24,9 @@ var restaurantSyncing = false;
 var lastLocalWriteAt = 0;
 var localWritesInFlight = 0;
 var lastRestaurantSnapshot = "";
+var orderAlertStates = null;
+var alertAudioContext = null;
+var soundAlertsEnabled = false;
 
 function saveOrderToServer(order, localOrder){
   lastLocalWriteAt=Date.now();
@@ -124,13 +127,91 @@ function hasActiveEditor(){
   return active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
 }
 
+function detectOrderSoundEvents(restaurant){
+  if(!staffAuthenticated || (S.role!=="cocina" && S.role!=="camarero")) return null;
+  var current={};
+  (restaurant.demo.orders||[]).forEach(function(order){
+    current[order.id]=order.status;
+  });
+  if(orderAlertStates===null){
+    orderAlertStates=current;
+    return null;
+  }
+
+  var count=0;
+  Object.keys(current).forEach(function(id){
+    if(S.role==="cocina" && !Object.prototype.hasOwnProperty.call(orderAlertStates,id)) count+=1;
+    if(S.role==="camarero" && current[id]==="listo" && orderAlertStates[id]!=="listo") count+=1;
+  });
+  orderAlertStates=current;
+  return count?{role:S.role,count:count}:null;
+}
+
+function playAlertSound(kind){
+  if(!soundAlertsEnabled || !alertAudioContext || alertAudioContext.state!=="running") return;
+  var patterns={
+    cocina:[880,660],
+    camarero:[660,880,1046],
+    test:[660,880]
+  };
+  var context=alertAudioContext;
+  var start=context.currentTime;
+  (patterns[kind]||patterns.test).forEach(function(frequency,index){
+    var oscillator=context.createOscillator();
+    var gain=context.createGain();
+    var noteStart=start+index*0.17;
+    oscillator.type="sine";
+    oscillator.frequency.setValueAtTime(frequency,noteStart);
+    gain.gain.setValueAtTime(0.0001,noteStart);
+    gain.gain.exponentialRampToValueAtTime(0.18,noteStart+0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001,noteStart+0.13);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start(noteStart);
+    oscillator.stop(noteStart+0.14);
+  });
+}
+
+function enableSoundAlerts(){
+  var AudioContextType=window.AudioContext||window.webkitAudioContext;
+  if(!AudioContextType){
+    toast("Este navegador no admite alertas sonoras.");
+    return;
+  }
+  try{
+    if(!alertAudioContext) alertAudioContext=new AudioContextType();
+    alertAudioContext.resume().then(function(){
+      soundAlertsEnabled=true;
+      render();
+      playAlertSound("test");
+      toast("Alertas sonoras activadas.");
+    }).catch(function(error){
+      toast("No se pudieron activar las alertas sonoras.");
+      console.error(error);
+    });
+  } catch(error){
+    toast("No se pudieron activar las alertas sonoras.");
+    console.error(error);
+  }
+}
+
+function soundAlertButtonHtml(role){
+  var label=role==="cocina"?"Activar sonido · pedidos nuevos":"Activar sonido · pedidos listos";
+  return '<button type="button" class="sound-alert-control'+(soundAlertsEnabled?" enabled":"")+'" data-action="enable-sound-alerts" aria-pressed="'+soundAlertsEnabled+'">'
+    +icon("bell",15)+(soundAlertsEnabled?"Sonido activado":label)+'</button>';
+}
+
 function applyRestaurantSnapshot(data){
   var updated=data.restaurants && data.restaurants[RESTAURANT.id];
   if(!updated) throw new Error("La respuesta del servidor no incluye este restaurante.");
 
+  var soundEvent=detectOrderSoundEvents(updated);
   var snapshot=JSON.stringify(updated);
   if(snapshot===lastRestaurantSnapshot) return;
-  if(hasActiveEditor()) return;
+  if(hasActiveEditor()){
+    if(soundEvent) announceOrderSound(soundEvent);
+    return;
+  }
   lastRestaurantSnapshot=snapshot;
   RESTAURANTS=data.restaurants;
   publicBaseUrl=data.publicBaseUrl||publicBaseUrl;
@@ -176,6 +257,17 @@ function applyRestaurantSnapshot(data){
   S.methodSales=JSON.parse(JSON.stringify(updated.demo.methodSales));
   S.staff=JSON.parse(JSON.stringify(updated.staff));
   render();
+  if(soundEvent) announceOrderSound(soundEvent);
+}
+
+function announceOrderSound(event){
+  if(event.role==="cocina"){
+    playAlertSound("cocina");
+    toast(event.count===1?"Nuevo pedido en cocina.":event.count+" pedidos nuevos en cocina.");
+  } else {
+    playAlertSound("camarero");
+    toast(event.count===1?"Cocina tiene un pedido listo para entregar.":event.count+" pedidos listos para entregar.");
+  }
 }
 
 function syncRestaurantData(){
@@ -712,6 +804,7 @@ function viewCocina(){
   var act=activeOrders();
   var avg = act.length? Math.round(act.reduce(function(s,o){return s+(Date.now()-o.at)/60000;},0)/act.length) : 0;
   var html='<div class="khead"><div><h3>Cocina · pase en directo</h3><p>Los pedidos entran solos desde las mesas y desde la app del camarero. Marca cada plato al salir.</p></div>'
+    +soundAlertButtonHtml("cocina")
     +'<div class="kstats">'
     +'<div class="kstat"><b>'+act.length+'</b><small>En curso</small></div>'
     +'<div class="kstat"><b>'+avg+' min</b><small>Espera media</small></div>'
@@ -732,7 +825,8 @@ function viewCamarero(){
   var ready=S.orders.filter(function(o){return o.status==="listo";}).sort(function(a,b){return a.at-b.at;});
   var bills=Object.keys(S.tables).map(function(k){return S.tables[k];}).filter(function(t){return t.state==="cuenta";});
   var occupied=Object.keys(S.tables).map(function(k){return S.tables[k];}).filter(function(t){return t.state!=="libre";});
-  var html='<div class="whead"><div><h3>Hola, '+esc(me.name)+'</h3><p>Tu zona: '+esc(me.zone)+' · turno de tarde</p></div><span class="avatar">'+esc(me.name.slice(0,1))+'</span></div>';
+  var html='<div class="whead"><div><h3>Hola, '+esc(me.name)+'</h3><p>Tu zona: '+esc(me.zone)+' · turno de tarde</p></div>'
+    +'<div class="waiter-head-actions">'+soundAlertButtonHtml("camarero")+'<span class="avatar">'+esc(me.name.slice(0,1))+'</span></div></div>';
 
   /* entregar */
   html+='<section class="wsec"><h4>'+icon("bell",15)+' Para entregar <span class="cnt">'+ready.length+'</span></h4>';
@@ -1092,6 +1186,9 @@ document.addEventListener("click",function(ev){
   }
   else if(a==="open-table-session"){
     openTableSession(parseInt(el.getAttribute("data-n"),10));
+  }
+  else if(a==="enable-sound-alerts"){
+    enableSoundAlerts();
   }
   else if(a==="cat"){ S.cat=el.getAttribute("data-cat"); render(); }
   else if(a==="add"){ var id=el.getAttribute("data-id"); S.cart[id]=(S.cart[id]||0)+1; render(); }
