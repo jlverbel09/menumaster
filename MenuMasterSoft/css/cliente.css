@@ -6,6 +6,15 @@
 .client-brand b{font-size:18px}
 .client-back{color:var(--muted);font-size:14px;font-weight:700;text-decoration:none}
 .client-back:hover{color:var(--palm-d)}
+.client-fullscreen-button{display:grid;place-items:center;flex:none;width:40px;height:40px;min-height:40px;padding:0;border:1.5px solid var(--line2);border-radius:11px;background:#fff;color:var(--ink)}
+.client-fullscreen-button:hover{border-color:var(--palm);color:var(--palm-d)}
+.client-fullscreen-button svg{width:19px;height:19px}
+.customer-body:fullscreen{width:100vw;height:100vh;height:100dvh;overflow-x:hidden;overflow-y:auto;background:#edf0f7;-webkit-overflow-scrolling:touch}
+.customer-body:fullscreen::backdrop{background:#edf0f7}
+.customer-body:fullscreen .client-top{position:sticky;top:0;z-index:5;background:#edf0f7;padding:6px 0}
+.customer-body.client-fullscreen-fallback{overflow:hidden}
+.customer-body.client-fullscreen-fallback .client-page{position:fixed;z-index:30;inset:0;max-width:none;margin:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:#edf0f7;padding:14px 20px 100px}
+.customer-body.client-fullscreen-fallback .client-top{position:sticky;top:0;z-index:5;background:#edf0f7;padding:6px 0}
 .client-hero{height:clamp(220px,32vw,320px);position:relative;overflow:hidden;border-radius:18px;background:#144b3c;color:#fff;box-shadow:0 14px 32px rgba(21,35,65,.12)}
 .client-hero img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 55%}
 .client-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,27,22,.72),rgba(8,27,22,.12) 76%),linear-gradient(0deg,rgba(8,27,22,.38),transparent 65%)}
@@ -81,7 +90,9 @@
 .client-toast.show{transform:translate(-50%,0)}
 @media(max-width:600px){
   .client-page{padding:14px 12px 90px}
-  .client-top{margin-bottom:13px}
+  .client-top{flex-wrap:wrap;gap:8px;margin-bottom:13px}
+  .client-back{margin-left:auto}
+  .customer-body.client-fullscreen-fallback .client-page{padding:10px 12px 90px}
   .client-hero{height:230px;border-radius:13px}
   .client-hero-copy{padding:17px}
   .client-hero-copy h1{font-size:34px}

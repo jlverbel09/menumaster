@@ -117,6 +117,59 @@ function showClientToast(message){
   clientToastTimer=setTimeout(function(){toast.classList.remove("show");},3200);
 }
 
+function isClientFullscreen(){
+  return document.body.classList.contains("client-fullscreen-fallback")
+    || document.fullscreenElement===document.body;
+}
+
+function updateClientFullscreenButton(){
+  var button=document.getElementById("clientFullscreenButton");
+  if(!button)return;
+  var active=isClientFullscreen();
+  var label=active?"Salir de pantalla completa":"Ampliar a pantalla completa";
+  button.setAttribute("aria-label",label);
+  button.setAttribute("aria-pressed",String(active));
+  button.title=label;
+  button.innerHTML=active
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3M16 3v3a2 2 0 0 0 2 2h3M21 16h-3a2 2 0 0 0-2 2v3M3 16h3a2 2 0 0 1 2 2v3"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>';
+}
+
+function enterClientFullscreenFallback(error){
+  document.body.classList.add("client-fullscreen-fallback");
+  updateClientFullscreenButton();
+  showClientToast("El navegador no permite pantalla completa nativa; se amplió la carta.");
+  if(error) console.error("No se pudo activar pantalla completa nativa.",error);
+}
+
+function toggleClientFullscreen(){
+  if(document.body.classList.contains("client-fullscreen-fallback")){
+    document.body.classList.remove("client-fullscreen-fallback");
+    updateClientFullscreenButton();
+    return;
+  }
+  var page=document.body;
+  if(document.fullscreenElement===page){
+    document.exitFullscreen().catch(function(error){
+      showClientToast("No se pudo salir de pantalla completa.");
+      console.error(error);
+    });
+    return;
+  }
+  if(!page || typeof page.requestFullscreen!=="function"){
+    enterClientFullscreenFallback();
+    return;
+  }
+  try{
+    page.requestFullscreen().catch(enterClientFullscreenFallback);
+  }catch(error){
+    enterClientFullscreenFallback(error);
+  }
+}
+
+document.getElementById("clientFullscreenButton").addEventListener("click",toggleClientFullscreen);
+document.addEventListener("fullscreenchange",updateClientFullscreenButton);
+
 function clientHasActiveEditor(){
   var active=document.activeElement;
   return active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
@@ -292,7 +345,10 @@ document.addEventListener("click",function(event){
     if(!clientCount())return;
     if(!clientAuthorized || !clientSessionToken){
       clientAccessError="Valida primero el PIN temporal de esta mesa.";
-      renderClientAccess();
+      clientSheetOpen=false;
+      renderClient();
+      showClientToast("Valida el PIN de esta mesa antes de enviar el pedido a cocina.");
+      document.getElementById("clientAccess").scrollIntoView({behavior:"smooth",block:"center"});
       return;
     }
     control.disabled=true;

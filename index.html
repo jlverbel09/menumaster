@@ -129,6 +129,12 @@ h1 em{font-style:normal;color:var(--coral)}
 }
 .screen{background:#fbfcfe;color:var(--ink);min-height:660px;position:relative;display:flex;flex-direction:column}
 .screen.dark{background:var(--kitchen);color:#eafff5}
+.screen-fullscreen-button{position:absolute;z-index:80;top:10px;right:10px;display:grid;place-items:center;width:42px;height:42px;min-height:42px;padding:0;border:1px solid var(--line2);border-radius:12px;background:#fff;color:var(--ink);box-shadow:0 3px 12px rgba(13,21,38,.14)}
+.screen-fullscreen-button:hover{border-color:var(--palm);color:var(--palm-d)}
+.screen.dark .screen-fullscreen-button{border-color:var(--kitchen-line);background:var(--kitchen2);color:#eafff5}
+.screen:fullscreen{width:100vw;height:100vh;height:100dvh;max-width:none;min-height:0;margin:0;border:0;border-radius:0;overflow:auto}
+.screen.screen-fullscreen-fallback{position:fixed;z-index:1000;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;min-height:0;margin:0;border:0;border-radius:0;overflow:auto}
+body.screen-fullscreen-fallback{overflow:hidden}
 .mono{font-family:"IBM Plex Mono",monospace}
 
 /* shared ui inside screens */
@@ -260,7 +266,7 @@ select.inp{appearance:none}
 .demo-note{font-size:12.5px;color:var(--faint);text-align:center;margin:12px 0 0}
 
 /* ---------- cocina ---------- */
-.khead{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:20px 22px 6px}
+.khead{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:20px 70px 6px 22px}
 .khead h3{margin:0;font-size:26px;font-weight:800}
 .khead p{margin:3px 0 0;color:#a9bade;font-size:13.5px}
 .sound-alert-control{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;max-width:100%;padding:9px 13px;border:1.5px solid var(--line2);border-radius:999px;background:#fff;color:var(--ink);font:700 13px "Archivo",system-ui,sans-serif}
@@ -294,7 +300,7 @@ select.inp{appearance:none}
 .kempty{border:1.5px dashed var(--kitchen-line);border-radius:15px;padding:24px 14px;text-align:center;color:#93a5c9;font-size:13.5px;line-height:1.5}
 
 /* ---------- camarero ---------- */
-.whead{padding:22px 20px 4px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.whead{padding:22px 70px 4px 20px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .whead h3{margin:0;font-size:25px;font-weight:800;color:var(--palm-d)}
 .whead p{margin:3px 0 0;color:var(--muted);font-size:13.5px}
 .waiter-head-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
@@ -333,7 +339,7 @@ select.inp{appearance:none}
 .perm-note svg{width:17px;height:17px;flex:none}
 
 /* ---------- admin ---------- */
-.ahead{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:20px 22px 4px}
+.ahead{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:20px 70px 4px 22px}
 .ahead h3{margin:0;font-size:26px;font-weight:800;color:var(--palm-d)}
 .ahead p{margin:3px 0 0;color:var(--muted);font-size:13.5px}
 .atabs{display:flex;gap:8px;flex-wrap:wrap;padding:16px 22px 2px}
@@ -544,7 +550,7 @@ footer b{color:var(--ink)}
   .add-staff{grid-template-columns:1fr}
   .bar-row{grid-template-columns:108px 1fr 74px}
   .screen{min-height:600px}
-  .khead,.ahead{padding:18px 16px 4px}
+  .khead,.ahead{padding:18px 70px 4px 16px}
   .pay-opts{grid-template-columns:1fr}
 }
 @media (max-width:380px){
@@ -728,6 +734,6 @@ body.panel-only .screen{min-height:100vh;min-height:100dvh}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="MenuMasterSoft/js/vendor/qrcode-generator.js?v=qr-session-1"></script>
-<script src="MenuMasterSoft/js/app.js?v=qr-session-5"></script>
+<script src="MenuMasterSoft/js/app.js?v=fullscreen-1"></script>
 </body>
 </html>

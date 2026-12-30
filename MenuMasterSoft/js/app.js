@@ -387,10 +387,68 @@ var ICONS = {
   plus:'<path d="M12 5v14M5 12h14"/>',
   lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   db:'<ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8v-13"/><path d="M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/>',
-  bolt:'<path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5z"/>'
+  bolt:'<path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5z"/>',
+  expand:'<path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3"/>',
+  compress:'<path d="M8 3v3a2 2 0 0 1-2 2H3M16 3v3a2 2 0 0 0 2 2h3M21 16h-3a2 2 0 0 0-2 2v3M3 16h3a2 2 0 0 1 2 2v3"/>'
 };
 function icon(name, size){
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"'+(size?' width="'+size+'" height="'+size+'"':'')+'>'+(ICONS[name]||"")+'</svg>';
+}
+
+var screenFullscreenFallback=false;
+function isScreenFullscreen(){
+  var screen=document.getElementById("screen");
+  return screenFullscreenFallback || (!!screen && document.fullscreenElement===screen);
+}
+function screenFullscreenButtonHtml(){
+  var active=isScreenFullscreen();
+  var label=active?"Salir de pantalla completa":"Ampliar a pantalla completa";
+  return '<button type="button" class="screen-fullscreen-button" data-action="toggle-screen-fullscreen" aria-label="'+label+'" aria-pressed="'+active+'" title="'+label+'">'+icon(active?"compress":"expand",20)+'</button>';
+}
+function updateScreenFullscreenButton(){
+  var button=document.querySelector(".screen-fullscreen-button");
+  if(!button)return;
+  var active=isScreenFullscreen();
+  var label=active?"Salir de pantalla completa":"Ampliar a pantalla completa";
+  button.setAttribute("aria-label",label);
+  button.setAttribute("aria-pressed",String(active));
+  button.title=label;
+  button.innerHTML=icon(active?"compress":"expand",20);
+}
+function leaveScreenFullscreenFallback(){
+  screenFullscreenFallback=false;
+  document.body.classList.remove("screen-fullscreen-fallback");
+  render();
+}
+function enterScreenFullscreenFallback(error){
+  screenFullscreenFallback=true;
+  document.body.classList.add("screen-fullscreen-fallback");
+  render();
+  toast("El navegador no permite pantalla completa nativa; se amplió el panel.");
+  if(error) console.error("No se pudo activar pantalla completa nativa.",error);
+}
+function toggleScreenFullscreen(){
+  if(screenFullscreenFallback){
+    leaveScreenFullscreenFallback();
+    return;
+  }
+  var screen=document.getElementById("screen");
+  if(document.fullscreenElement===screen){
+    document.exitFullscreen().catch(function(error){
+      toast("No se pudo salir de pantalla completa.");
+      console.error(error);
+    });
+    return;
+  }
+  if(!screen || typeof screen.requestFullscreen!=="function"){
+    enterScreenFullscreenFallback();
+    return;
+  }
+  try{
+    screen.requestFullscreen().catch(enterScreenFullscreenFallback);
+  }catch(error){
+    enterScreenFullscreenFallback(error);
+  }
 }
 
 /* ============ estado ============ */
@@ -1079,9 +1137,10 @@ function render(){
     ? baseUrl+"/mesa/"+RESTAURANT.defaultTableId : baseUrl+"/"+role.id;
   document.getElementById("chromeClock").textContent=clock(Date.now());
   var scr=document.getElementById("screen");
-  scr.className="screen"+(S.role==="cocina"?" dark":"");
+  scr.className="screen"+(S.role==="cocina"?" dark":"")+(screenFullscreenFallback?" screen-fullscreen-fallback":"");
   scr.setAttribute("aria-labelledby","tab-"+role.id);
   scr.innerHTML=S.role!=="cliente"&&!staffAuthenticated?staffLoginHtml():VIEWS[S.role]();
+  scr.insertAdjacentHTML("beforeend",screenFullscreenButtonHtml());
   var note=document.getElementById("noteInput");
   if(note){ note.addEventListener("input",function(){ S.note=note.value; }); }
   var wnote=document.getElementById("wNoteInput");
@@ -1154,13 +1213,16 @@ document.addEventListener("submit",function(ev){
   }
 });
 
+document.addEventListener("fullscreenchange",updateScreenFullscreenButton);
+
 document.addEventListener("click",function(ev){
   var el=ev.target.closest("[data-action]");
   if(!el) return;
   var a=el.getAttribute("data-action");
   var mainTable=RESTAURANT.defaultTableId;
 
-  if(a==="role"){ S.role=el.getAttribute("data-role"); S.sheet=null; render(); document.getElementById("tab-"+S.role).focus(); }
+  if(a==="toggle-screen-fullscreen"){ toggleScreenFullscreen(); }
+  else if(a==="role"){ S.role=el.getAttribute("data-role"); S.sheet=null; render(); document.getElementById("tab-"+S.role).focus(); }
   else if(a==="reset"){ restoreMenu(); initState(); render(); toast("Demo reiniciada. Empieza pidiendo como cliente en la mesa "+mainTable+"."); }
   else if(a==="staff-logout"){
     fetch(staffAuthApiUrl,{
