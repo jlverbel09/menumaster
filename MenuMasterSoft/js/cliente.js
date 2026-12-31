@@ -65,8 +65,7 @@ function renderClientSheet(){
     var dish=clientMenu.find(function(item){return item.id===id;});
     return '<div class="client-cart-line"><span>'+clientCart[id]+' x '+clientEscape(dish.name)+'</span><b>'+clientEur(dish.price*clientCart[id])+'</b></div>';
   }).join("");
-  root.innerHTML='<div class="client-drawer" data-client-action="close-bg"><section class="client-sheet" role="dialog" aria-modal="true" aria-labelledby="clientCartTitle">'
-    +'<h2 id="clientCartTitle">Tu pedido</h2><p class="client-sheet-lead">Se enviará directamente a cocina para la mesa '+clientTableId+'.</p>'+lines
+  var content='<h2 id="clientCartTitle">Tu pedido</h2><p class="client-sheet-lead">Se enviará directamente a cocina para la mesa '+clientTableId+'.</p>'+lines
     +'<label class="client-note-label" for="clientNote">Nota para cocina (opcional)</label><input class="client-note" id="clientNote" maxlength="90" value="'+clientEscape(clientNote)+'" placeholder="Sin picante, por favor...">'
     +'<p class="client-pay-heading">¿Cuándo quieres pagar?</p><div class="client-pay-options">'
     +'<button class="client-pay-option" type="button" data-client-action="pay-choice" data-client-choice="ahora" aria-pressed="'+(clientPayChoice==="ahora")+'">Pagar ahora<small>Pago de demostración al enviar.</small></button>'
@@ -75,7 +74,13 @@ function renderClientSheet(){
     +'<div class="client-total"><span>Total</span><strong>'+clientEur(clientTotal())+'</strong></div>'
     +'<button class="btn client-submit" type="button" data-client-action="send-order">Enviar pedido a cocina</button>'
     +'<button class="btn btn-line client-cancel" type="button" data-client-action="close-cart">Seguir mirando la carta</button>'
-    +'<p class="client-demo-note">No se realiza ningún cobro real.</p></section></div>';
+    +'<p class="client-demo-note">No se realiza ningún cobro real.</p>';
+  var currentSheet=root.querySelector(".client-sheet");
+  if(currentSheet){
+    if(!clientHasActiveEditor() && currentSheet.innerHTML!==content) currentSheet.innerHTML=content;
+    return;
+  }
+  root.innerHTML='<div class="client-drawer" data-client-action="close-bg"><section class="client-sheet" role="dialog" aria-modal="true" aria-labelledby="clientCartTitle">'+content+'</section></div>';
 }
 
 function renderClientOrder(){

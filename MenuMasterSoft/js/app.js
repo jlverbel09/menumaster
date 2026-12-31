@@ -327,7 +327,11 @@ function applyRestaurantSnapshot(data){
   S.methodSales=JSON.parse(JSON.stringify(updated.demo.methodSales));
   S.staff=JSON.parse(JSON.stringify(updated.staff));
   renderRestaurantMap();
-  render();
+  if(S.role==="cliente" && S.sheet){
+    refreshOpenCustomerSheet();
+  }else{
+    render();
+  }
   lastRestaurantSnapshot=snapshot;
   if(soundEvent) announceOrderSound(soundEvent);
 }
@@ -848,9 +852,9 @@ function trackerHtml(){
     listo:"¡Listo! El camarero lo trae ahora",
     entregado:"Pedido entregado. ¡Buen provecho!"
   }[o.status];
-  return '<section class="tracker" aria-label="Estado de tu pedido"><h4><span style="flex:1">'+msg+'</span>'
-    +'<span style="white-space:nowrap">'+(o.paid?'<span class="pill green">Pagado</span>':'<span class="pill amber">Por pagar</span>')
-    +' <span class="mono" style="color:var(--muted);font-size:12.5px">'+o.id+'</span></span></h4>'
+  return '<section class="tracker" aria-label="Estado de tu pedido"><h4><span class="tracker-title">'+msg+'</span>'
+    +'<span class="tracker-meta">'+(o.paid?'<span class="pill green">Pagado</span>':'<span class="pill amber">Por pagar</span>')
+    +'<span class="mono tracker-id">'+o.id+'</span></span></h4>'
     +'<div class="tsteps">'+steps+'</div></section>';
 }
 function viewCliente(){
@@ -947,6 +951,16 @@ function billSheet(){
     +'<button type="button" class="btn btn-line" style="width:100%;margin-top:10px" data-action="close-sheet">Todavía no, seguimos un rato</button>'
     +'<p class="demo-note">Pago de demostración: no se cobra nada real.</p>'
     +'</div></div>';
+}
+function refreshOpenCustomerSheet(){
+  var currentSheet=document.querySelector("#screen .drawer .sheet");
+  if(!currentSheet || hasActiveEditor()) return;
+  var staging=document.createElement("div");
+  staging.innerHTML=S.sheet==="cart"?cartSheet():billSheet();
+  var updatedSheet=staging.querySelector(".sheet");
+  if(updatedSheet && currentSheet.innerHTML!==updatedSheet.innerHTML){
+    currentSheet.innerHTML=updatedSheet.innerHTML;
+  }
 }
 
 /* ============ pantalla cocina ============ */
