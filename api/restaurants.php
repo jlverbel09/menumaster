@@ -122,7 +122,7 @@ try {
         $orderQuery->execute([$restaurantId]);
         $orderRows = $orderQuery->fetchAll();
         $itemQuery = $pdo->prepare(
-            'SELECT mi.item_key AS id, oi.quantity AS qty, oi.unit_price AS price
+            'SELECT mi.item_key AS id, mi.name, oi.quantity AS qty, oi.unit_price AS price
              FROM order_items oi
              INNER JOIN menu_items mi
                ON mi.restaurant_id = oi.restaurant_id AND mi.menu_item_id = oi.menu_item_id

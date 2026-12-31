@@ -284,7 +284,6 @@ function applyRestaurantSnapshot(data){
     if(soundEvent) announceOrderSound(soundEvent);
     return;
   }
-  lastRestaurantSnapshot=snapshot;
   publicBaseUrl=data.publicBaseUrl||publicBaseUrl;
   RESTAURANT=updated;
   MENU=JSON.parse(JSON.stringify(updated.menu));
@@ -329,6 +328,7 @@ function applyRestaurantSnapshot(data){
   S.staff=JSON.parse(JSON.stringify(updated.staff));
   renderRestaurantMap();
   render();
+  lastRestaurantSnapshot=snapshot;
   if(soundEvent) announceOrderSound(soundEvent);
 }
 
@@ -347,7 +347,7 @@ function syncRestaurantData(){
     || Date.now()-lastLocalWriteAt<2000 || hasActiveEditor()) return;
   restaurantSyncing=true;
   fetch(restaurantDataUrl,{cache:"no-store"}).then(function(response){
-    if(!response.ok) throw new Error("No se pudieron sincronizar los datos del restaurante.");
+    if(!response.ok) throw new Error("No se pudieron sincronizar los datos del restaurante (HTTP "+response.status+").");
     return response.json();
   }).then(applyRestaurantSnapshot).catch(function(error){
     console.error("Error al sincronizar la pantalla del restaurante:",error);
@@ -599,7 +599,14 @@ function elapsed(ts){
 }
 function esc(s){ return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
 function orderItemPrice(item){
-  return typeof item.price==="number"?item.price:dishById[item.id].price;
+  if(typeof item.price==="number") return item.price;
+  var dish=dishById[item.id];
+  if(dish) return dish.price;
+  throw new Error("No se encontró el precio del artículo "+item.id+".");
+}
+function orderItemName(item){
+  var dish=dishById[item.id];
+  return item.name||(dish&&dish.name)||("Plato no disponible ("+item.id+")");
 }
 function orderTotal(o){ return o.items.reduce(function(s,it){return s+orderItemPrice(it)*it.qty;},0); }
 function tableOrders(n){ return S.orders.filter(function(o){return o.table===n;}); }
@@ -927,7 +934,7 @@ function billSheet(){
   var due=tableDue(tableId);
   var lines=tableOrders(tableId).filter(function(o){return !o.paid;}).map(function(o){
     return o.items.map(function(it){
-      return '<div class="cline"><span><span class="cq">'+it.qty+'×</span> '+esc(dishById[it.id].name)+'</span><span class="cp">'+eur(orderItemPrice(it)*it.qty)+'</span></div>';
+      return '<div class="cline"><span><span class="cq">'+it.qty+'×</span> '+esc(orderItemName(it))+'</span><span class="cp">'+eur(orderItemPrice(it)*it.qty)+'</span></div>';
     }).join("");
   }).join("");
   return '<div class="drawer" data-action="close-sheet-bg"><div class="sheet" role="dialog" aria-label="Tu cuenta">'
@@ -953,7 +960,7 @@ function ticketHtml(o){
   return '<article class="ticket '+(o.status==="preparando"?"prep":o.status==="listo"?"ready":"")+'">'
     +'<div class="thead"><div><div class="mesa">Mesa '+o.table+'</div><span class="oid">'+o.id+' · '+clock(o.at)+' · '+(o.source==="camarero"?"lo tomó el camarero":"desde el QR")+'</span></div>'
     +'<span class="wait'+(late?" late":"")+'" data-wait="'+o.at+'">'+icon("clock")+'<span>'+elapsed(o.at)+'</span></span></div>'
-    +'<ul>'+o.items.map(function(it){return '<li><span class="tq">'+it.qty+'×</span><span>'+esc(dishById[it.id].name)+'</span></li>';}).join("")+'</ul>'
+    +'<ul>'+o.items.map(function(it){return '<li><span class="tq">'+it.qty+'×</span><span>'+esc(orderItemName(it))+'</span></li>';}).join("")+'</ul>'
     +(o.note? '<div class="tnote">'+icon("note")+'<span>'+esc(o.note)+'</span></div>' : "")
     + btn +'</article>';
 }
@@ -1000,7 +1007,7 @@ function viewCamarero(){
     html+=ready.map(function(o){
       return '<article class="ready-card"><div class="rhead"><span class="mesa">Mesa '+o.table+'</span>'
         +'<span class="pill green">Listo hace '+elapsed(o.at)+'</span></div>'
-        +'<ul>'+o.items.map(function(it){return '<li><span class="tq">'+it.qty+'×</span> '+esc(dishById[it.id].name)+'</li>';}).join("")+'</ul>'
+        +'<ul>'+o.items.map(function(it){return '<li><span class="tq">'+it.qty+'×</span> '+esc(orderItemName(it))+'</li>';}).join("")+'</ul>'
         +'<button type="button" class="btn btn-palm" data-action="deliver" data-id="'+o.id+'">'+icon("check")+'Entregado en la mesa '+o.table+'</button></article>';
     }).join("");
   } else {
@@ -1126,7 +1133,7 @@ function adminSalon(tables){
   if(selOrders.length){
     html+=selOrders.map(function(o){
       return o.items.map(function(it){
-        return '<div class="dline"><span><span class="dq">'+it.qty+'×</span> '+esc(dishById[it.id].name)+'</span><span class="dp">'+eur(orderItemPrice(it)*it.qty)+'</span></div>';
+        return '<div class="dline"><span><span class="dq">'+it.qty+'×</span> '+esc(orderItemName(it))+'</span><span class="dp">'+eur(orderItemPrice(it)*it.qty)+'</span></div>';
       }).join("")+'<div class="dline" style="color:var(--muted);font-size:12.5px"><span>'+o.id+' · '+clock(o.at)+' · '+(o.source==="camarero"?"camarero":"QR")+'</span>'
         +'<span><span class="pill '+(o.status==="entregado"?"grey":o.status==="listo"?"green":o.status==="preparando"?"amber":"red")+'">'+statusLabel(o.status)+'</span> '
         +'<span class="pill '+(o.paid?"green":"amber")+'">'+(o.paid?"Pagado":"Por pagar")+'</span></span></div>';
@@ -1281,7 +1288,7 @@ function adminImportarCarta(){
   return html+'</section></div>';
 }
 function loadMenuImportStatus(){
-  if(S.menuImport.checking || S.menuImport.status) return;
+  if(S.adminTab!=="importar" || S.menuImport.checking || S.menuImport.status) return;
   S.menuImport.checking=true;
   S.menuImport.error="";
   render();
@@ -1301,6 +1308,12 @@ function loadMenuImportStatus(){
   });
 }
 function runMenuImport(action){
+  if(S.adminTab!=="importar" || S.menuImport.loading) return;
+  if(action!=="preview" && action!=="import"){
+    console.error("Operación de importación no válida:",action);
+    return;
+  }
+  if(action==="import" && !S.menuImport.preview) return;
   S.menuImport.loading=action;
   S.menuImport.error="";
   render();
@@ -1615,7 +1628,6 @@ document.addEventListener("click",function(ev){
   else if(a==="admin-tab"){
     S.adminTab=el.getAttribute("data-tab");
     render();
-    if(S.adminTab==="importar") loadMenuImportStatus();
   }
   else if(a==="menu-import-check"){
     S.menuImport.status=null;
